@@ -1,0 +1,16 @@
+{
+  "name": "Mi Negocio de Almuerzos",
+  "short_name": "Almuerzos",
+  "description": "Inventario, costos, menú, pedidos, fiados y ganancias de almuerzos caseros",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf7f3",
+  "theme_color": "#f28c38",
+  "lang": "es",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
