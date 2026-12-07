@@ -459,7 +459,7 @@ function rCli(){
   const q=ui.q.toLowerCase(),L=S.clientes.filter(c=>c.nombre.toLowerCase().includes(q)).map(c=>({c,s:saldo(c.id)})).sort((a,b)=>b.s-a.s||a.c.nombre.localeCompare(b.c.nombre));
   const tot=S.clientes.reduce((a,c)=>a+Math.max(0,saldo(c.id)),0);
   const ym=mesKey();
-  let h='<div class="ith" style="margin:2px 2px 8px"><span class="ttl" style="margin:0">Clientes mensuales</span><span class="sm">'+mesNombre(ym)+'</span></div>';
+  let h='<div class="ith" style="margin:2px 2px 8px"><span class="ttl" style="margin:0">Clientes mensuales</span><span class="sm">'+mesNombre(ym)+'</span></div>'+planHTML();
   S.mensuales.forEach(m=>{const tot=montoMes(m,ym),pag=pagadoMes(m,ym),deb=tot-pag,nd=diasMes(m,ym);
     h+='<details class="cat"><summary><span style="margin-left:0;flex:1;font-weight:900;color:'+(m.activo?'var(--ink)':'var(--mut)')+'">'+esc(m.nombre)+(m.activo?'':' (pausado)')+'<br><small class="sm" style="font-weight:600">'+fmt(m.mensual)+'/mes · '+diasTxt(m.dias)+'</small></span><span class="num" style="font-weight:900;color:'+(deb>0?'var(--bad)':'var(--ok)')+'">'+(deb>0?'Debe '+fmt(deb):'✓ Pagado')+'</span></summary><div class="body">'+
       (m.tel?'<p class="sm">📞 '+esc(m.tel)+'</p>':'')+(m.dir?'<p class="sm">📍 '+esc(m.dir)+'</p>':'')+
@@ -478,7 +478,7 @@ function rCli(){
       '<div class="row" style="margin-top:10px">'+(s>0?'<button class="btn sec" data-ab="'+c.id+'">Registrar abono</button><button class="btn ok" data-tot="'+c.id+'">Pago total</button>':'')+'<button class="btn ghost" data-ce="'+c.id+'">Editar</button></div></div></details>'});
   $('#v-cli').innerHTML=h;
 }
-$('#v-cli').addEventListener('input',e=>{if(e.target.id==='c-q'){ui.q=e.target.value;const pos=e.target.selectionStart;rCli();const i=$('#c-q');i.focus();i.setSelectionRange(pos,pos)}});
+$('#v-cli').addEventListener('input',e=>{if(e.target.id==='pl-c'||e.target.id==='pl-o'){const pl=planSt();pl.costo=val('pl-c');pl.otros=val('pl-o');save();clearTimeout(ui.plt);ui.plt=setTimeout(()=>{const id=e.target.id,pos=e.target.selectionStart;rCli();const i=document.getElementById(id);if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(x){}}},500);return}if(e.target.id==='c-q'){ui.q=e.target.value;const pos=e.target.selectionStart;rCli();const i=$('#c-q');i.focus();i.setSelectionRange(pos,pos)}});
 $('#v-cli').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.me!==undefined){fMensual(b.dataset.me);return}
   if(b.dataset.mp){const m=S.mensuales.find(x=>x.id===b.dataset.mp),ym=mesKey(),deb=montoMes(m,ym)-pagadoMes(m,ym);
@@ -508,6 +508,34 @@ function fMensual(id){const m=id?S.mensuales.find(x=>x.id===id):{nombre:'',tel:'
       if(id)Object.assign(m,o);else S.mensuales.push(Object.assign({id:uid()},o));save();render();toast('Cliente mensual guardado')}}]));
   const prev=()=>{const dias=[...document.querySelectorAll('#mdias .on')].map(b=>+b.dataset.d),pd=+val('mpd')||0,nd=diasMes({dias},mesKey());$('#mprev').textContent=mesNombre(mesKey())+': '+nd+' almuerzos → cada almuerzo vale ≈ '+fmt(nd?pd/nd:0)};
   $('#shb').onclick=e=>{const b=e.target.closest('#mdias button');if(!b)return;b.classList.toggle('on');prev()};$('#shb').oninput=prev;prev();
+}
+
+/* ---------- PLAN DEL MES (mensuales) ---------- */
+function costoSugerido(){const c=S.calc;if(c&&+c.precio>0&&+c.kg>0){const r=calcRes();return {v:Math.round(r.tot),src:'de la calculadora de porción'}}
+  const l=S.lotes[0];if(l)return {v:Math.round(l.costoPlato),src:'del último plato ('+l.nombre+')'};return {v:1500,src:'estimado'}}
+function planSt(){if(!S.plan)S.plan={costo:'',otros:0};return S.plan}
+function planCalc(){const ym=mesKey(),A=activos(),pl=planSt(),cs=costoSugerido(),costo=+pl.costo>0?+pl.costo:cs.v,otros=+pl.otros||0;
+  const ing=A.reduce((a,m)=>a+(m.mensual||0),0),alm=A.reduce((a,m)=>a+diasMes(m,ym),0),insumos=costo*alm,inv=insumos+otros,gan=ing-inv;
+  const cob=A.reduce((a,m)=>a+Math.min(m.mensual||0,pagadoMes(m,ym)),0),g=+(S.calc&&S.calc.g)||150;
+  return {ym,A,cs,costo,otros,ing,alm,insumos,inv,gan,pcCosto:inv?gan/inv*100:0,pcVenta:ing?gan/ing*100:0,cob,kgProt:alm*g/1000,g,sem:A.length?costo*A.length*5:0}}
+function planHTML(){const r=planCalc(),pl=planSt();if(!r.A.length)return '';
+  const cls=r.pcCosto<70?'r':r.pcCosto<=100?'v':'a';
+  return '<div class="card" id="plan">'+
+    '<div class="sema '+cls+'" style="margin-bottom:10px"><div class="ith" style="color:#fff"><span><span style="font-size:13px;font-weight:800">Los '+r.A.length+' mensuales pagan al mes</span><br><b class="num" style="font-size:30px">'+fmt(r.ing)+'</b></span><span style="text-align:right;font-size:13px">'+r.alm+' almuerzos<br>en '+mesNombre(r.ym)+'</span></div>'+
+    '<div class="kv"><div>Inversión<b class="num">'+fmt(r.inv)+'</b></div><div>Ganancia<b class="num">'+fmt(r.gan)+'</b></div><div>% ganancia<b class="num">'+pc(r.pcCosto)+'</b></div></div></div>'+
+    '<div class="g2"><div><label for="pl-c" style="margin-top:0">Costo por almuerzo ($)</label><input id="pl-c" type="number" inputmode="numeric" step="50" min="0" placeholder="'+r.cs.v+'" value="'+esc(pl.costo)+'"></div><div><label for="pl-o" style="margin-top:0">Otros gastos/mes ($)</label><input id="pl-o" type="number" inputmode="numeric" step="1000" min="0" placeholder="gas, transporte…" value="'+esc(pl.otros||'')+'"></div></div>'+
+    '<p class="sm" style="margin:4px 2px 8px">'+(+pl.costo>0?'Costo escrito por ti.':'Usando '+fmt(r.cs.v)+' '+r.cs.src+'. Escribe otro si quieres.')+'</p>'+
+    '<table><tr><td>Ingreso del mes</td><td class="n num"><b>'+fmt(r.ing)+'</b></td></tr>'+
+    '<tr><td>Insumos ('+r.alm+' × '+fmt(r.costo)+')</td><td class="n num">-'+fmt(r.insumos)+'</td></tr>'+
+    (r.otros?'<tr><td>Otros gastos</td><td class="n num">-'+fmt(r.otros)+'</td></tr>':'')+
+    '<tr><td><b>Ganancia del mes</b></td><td class="n num"><b style="color:'+(r.gan>=0?'var(--ok)':'var(--bad)')+'">'+fmt(r.gan)+'</b></td></tr>'+
+    '<tr><td>% sobre lo invertido</td><td class="n num">'+pc(r.pcCosto)+'</td></tr>'+
+    '<tr><td>% de lo que pagan (margen)</td><td class="n num">'+pc(r.pcVenta)+'</td></tr></table>'+
+    '<p style="margin:10px 2px 0;font-weight:800">Qué invertir</p>'+
+    '<table><tr><td>Por semana (5 días)</td><td class="n num">'+fmt(r.sem)+'</td></tr><tr><td>Por día</td><td class="n num">'+fmt(r.costo*r.A.length)+'</td></tr>'+
+    '<tr><td>Proteína del mes ('+r.g+' g × '+r.alm+')</td><td class="n num">'+nf(r.kgProt,1)+' kg ≈ '+Math.ceil(r.kgProt/10)+' bolsa'+(Math.ceil(r.kgProt/10)===1?'':'s')+' de 10 kg</td></tr></table>'+
+    '<p style="margin:10px 2px 0;font-weight:800">Cobro del mes</p><div class="bar"><i style="width:'+(r.ing?Math.min(100,r.cob/r.ing*100):0)+'%"></i></div>'+
+    '<p class="sm" style="margin:2px">Cobrado <b class="num" style="color:var(--ok)">'+fmt(r.cob)+'</b> · falta <b class="num" style="color:'+(r.ing-r.cob>0?'var(--bad)':'var(--ok)')+'">'+fmt(r.ing-r.cob)+'</b></p></div>';
 }
 
 /* ---------- RESUMEN ---------- */
