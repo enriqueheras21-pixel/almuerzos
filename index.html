@@ -395,18 +395,20 @@ function calcHTML(){const c=calcSt(),P=protOpts(),r=calcRes();const l=S.lotes.fi
     '<div id="k-nw"'+(c.prot?' hidden':'')+'><label for="k-n">Nombre</label><input id="k-n" value="'+esc(c.nombre)+'" placeholder="Ej: Muslo de pollo"></div>'+
     '<div class="g2"><div><label for="k-kg">Compraste (kg)</label><input id="k-kg" type="number" inputmode="decimal" step="any" min="0" value="'+esc(c.kg)+'"></div><div><label for="k-$">Pagaste ($)</label><input id="k-$" type="number" inputmode="numeric" step="100" min="0" placeholder="Ej: 45000" value="'+esc(c.precio)+'"></div></div>'+
     '<div class="g2"><div><label for="k-g">Gramos por porción</label><input id="k-g" type="number" inputmode="numeric" step="10" min="0" value="'+esc(c.g)+'"></div><div><label for="k-o">Resto del plato ($)</label><input id="k-o" type="number" inputmode="numeric" step="100" min="0" value="'+esc(c.otros)+'"></div></div>'+
-    '<div id="k-res">'+calcResHTML(r,pv,ma)+'</div>'+
+    '<div id="k-res">'+calcResHTML(r,pv)+'</div>'+
     '<button class="btn sec w" id="k-save" style="margin-top:10px;min-height:46px">Registrar esta compra en el inventario</button></div></details>';
 }
-function calcResHTML(r,pv,ma){if(!(r.ckg>0))return '<p class="sm" style="margin:10px 0 0">Escribe cuánto pagaste para calcular.</p>';
-  const g1=pv-r.tot,mp=ma?porDia(ma):0,g2=mp-r.tot,col=x=>x/(r.tot||1)*100<70?'var(--bad)':'var(--ok)';
+function calcResHTML(r,pv){if(!(r.ckg>0))return '<p class="sm" style="margin:10px 0 0">Escribe cuánto pagaste para calcular.</p>';
+  const ym=mesKey(),col=x=>x/(r.tot||1)*100<70?'var(--bad)':x/(r.tot||1)*100<=100?'var(--ok)':'var(--bl)',g1=pv-r.tot;
+  const fila=(n,det,v)=>{const g=v-r.tot;return '<tr><td><b>'+n+'</b><br><small class="sm">'+det+'</small></td><td class="n num" style="vertical-align:middle"><b style="color:'+col(g)+'">'+fmt(g)+'</b><br><small>'+pc(g/(r.tot||1)*100)+'</small></td></tr>'};
   return '<div class="sum3" style="margin-top:12px;background:var(--or2);border-radius:14px;padding:10px 4px"><div><span>Por kilo</span><b class="num">'+fmt(r.ckg)+'</b></div><div><span>Por porción</span><b class="num" style="color:var(--or3)">'+fmt(r.porc)+'</b></div><div><span>Porciones</span><b>'+r.n+'</b></div></div>'+
-    '<p style="margin:10px 2px 0;font-size:15px">Almuerzo completo: <b class="num">'+fmt(r.tot)+'</b> (proteína + '+fmt(r.tot-r.porc)+' del resto)</p>'+
-    '<p style="margin:4px 2px 0;font-size:15px">Vendiendo a '+fmt(pv)+': ganas <b class="num" style="color:'+col(g1)+'">'+fmt(g1)+'</b> ('+pc(g1/(r.tot||1)*100)+')</p>'+
-    (ma?'<p style="margin:4px 2px 0;font-size:15px">Mensual (≈ '+fmt(mp)+'/día): ganas <b class="num" style="color:'+col(g2)+'">'+fmt(g2)+'</b> ('+pc(g2/(r.tot||1)*100)+')</p>':'');
+    '<p style="margin:10px 2px 6px;font-size:15px">Almuerzo completo te cuesta: <b class="num">'+fmt(r.tot)+'</b><br><small class="sm">proteína '+fmt(r.porc)+' + resto del plato '+fmt(r.tot-r.porc)+'</small></p>'+
+    '<table><tr><th>Cliente</th><th class="n">Ganas por plato</th></tr>'+
+    activos().map(m=>{const d=diasMes(m,ym),v=d?m.mensual/d:0;return fila(esc(m.nombre),fmt(m.mensual)+' ÷ '+d+' días = '+fmt(v)+' el plato',v)}).join('')+
+    fila('Ocasional','precio del menú '+fmt(pv),pv)+'</table>';
 }
 function calcUpd(){const c=calcSt();c.prot=val('k-p');c.nombre=val('k-n');c.kg=val('k-kg');c.precio=val('k-$');c.g=val('k-g');c.otros=val('k-o');save();
-  $('#k-nw').hidden=!!c.prot;const l=S.lotes.find(x=>x.id===S.menu.loteId);$('#k-res').innerHTML=calcResHTML(calcRes(),l?l.precio:4500,activos()[0])}
+  $('#k-nw').hidden=!!c.prot;const l=S.lotes.find(x=>x.id===S.menu.loteId);$('#k-res').innerHTML=calcResHTML(calcRes(),l?l.precio:4500)}
 
 /* ---------- MENÚ Y PEDIDOS ---------- */
 function waText(l){const q=Math.max(0,l.n-vendidos(l.id)),disp=S.menu.disponible&&q>0;
