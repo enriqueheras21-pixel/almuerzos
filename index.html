@@ -161,6 +161,7 @@ let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 const ui={v:'inv',open:{},per:'hoy',pedF:'hoy',q:'',iq:''};
 try{ui.open=JSON.parse(localStorage.getItem('alm_open'))||{}}catch(e){}
+{const ks=Object.keys(ui.open).filter(k=>ui.open[k]);ks.slice(1).forEach(k=>ui.open[k]=false)}
 const saveOpen=()=>{try{localStorage.setItem('alm_open',JSON.stringify(ui.open))}catch(e){}};
 try{const h=location.hash.slice(1);if(['inv','lote','menu','cli','res'].includes(h))ui.v=h}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('No se pudo guardar en este teléfono')}}
@@ -254,7 +255,9 @@ function rInv(){
   if(!any)h+='<p class="empty">No encontré "'+esc(ui.iq)+'".</p>';
   $('#v-inv').innerHTML=h;
 }
-$('#v-inv').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.cat&&!ui.iq){ui.open[d.dataset.cat]=d.open;saveOpen()}},true);
+$('#v-inv').addEventListener('toggle',e=>{const d=e.target;if(!(d.dataset&&d.dataset.cat)||ui.iq)return;
+  if(d.open){Object.keys(ui.open).forEach(k=>ui.open[k]=false);document.querySelectorAll('#v-inv details.cat[open]').forEach(x=>{if(x!==d)x.open=false});setTimeout(()=>{try{d.scrollIntoView({behavior:'smooth',block:'start'})}catch(x){}},30)}
+  ui.open[d.dataset.cat]=d.open;saveOpen()},true);
 $('#v-inv').addEventListener('input',e=>{if(e.target.id==='i-q'){ui.iq=e.target.value;const pos=e.target.selectionStart;rInv();const i=$('#i-q');i.focus();try{i.setSelectionRange(pos,pos)}catch(x){}}});
 $('#v-inv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='i-new')fInsumo(null,'prot');if(b.dataset.new)fInsumo(null,b.dataset.new);if(b.dataset.i)fItem(b.dataset.i)});
 function fItem(id){const i=S.insumos.find(x=>x.id===id),r=rem(i),p=i.comprado?r/i.comprado*100:0,lo=isLow(i);
@@ -360,12 +363,37 @@ function pick(cat){
   $('#shb').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const ins=S.insumos.find(x=>x.id===b.dataset.p);const per=isW(ins.unidad)?100:1;S.draft.items.push({id:uid(),insumoId:ins.id,cant:S.draft.modo==='lote'?per*(+S.draft.n||1):per});save();closeSh();rLote()};
 }
 
+/* ---------- CALCULADORA DE PORCIÓN ---------- */
+function calcSt(){if(!S.calc)S.calc={prot:'',nombre:'Pechuga de pollo',kg:10,precio:'',g:150,otros:800};return S.calc}
+function protOpts(){return S.insumos.filter(i=>i.cat==='prot')}
+function calcRes(){const c=calcSt(),kg=+c.kg||0,pr=+c.precio||0,g=+c.g||0,ot=+c.otros||0;
+  const ckg=kg?pr/kg:0,porc=ckg*g/1000,n=g?Math.floor(kg*1000/g):0,tot=porc+ot;return {ckg,porc,n,tot}}
+function calcHTML(){const c=calcSt(),P=protOpts(),r=calcRes();const l=S.lotes.find(x=>x.id===S.menu.loteId),pv=l?l.precio:4500,ma=activos()[0];
+  const opts=P.map(i=>'<option value="'+i.id+'"'+(c.prot===i.id?' selected':'')+'>'+esc(i.nombre)+'</option>').join('')+'<option value=""'+(!c.prot?' selected':'')+'>Otra (escribir)</option>';
+  return '<details class="more calcx" open><summary>🧮 Costo de la porción de proteína</summary><div class="card">'+
+    '<label for="k-p" style="margin-top:0">Proteína</label><select id="k-p">'+opts+'</select>'+
+    '<div id="k-nw"'+(c.prot?' hidden':'')+'><label for="k-n">Nombre</label><input id="k-n" value="'+esc(c.nombre)+'" placeholder="Ej: Muslo de pollo"></div>'+
+    '<div class="g2"><div><label for="k-kg">Compraste (kg)</label><input id="k-kg" type="number" inputmode="decimal" step="any" min="0" value="'+esc(c.kg)+'"></div><div><label for="k-$">Pagaste ($)</label><input id="k-$" type="number" inputmode="numeric" step="100" min="0" placeholder="Ej: 45000" value="'+esc(c.precio)+'"></div></div>'+
+    '<div class="g2"><div><label for="k-g">Gramos por porción</label><input id="k-g" type="number" inputmode="numeric" step="10" min="0" value="'+esc(c.g)+'"></div><div><label for="k-o">Resto del plato ($)</label><input id="k-o" type="number" inputmode="numeric" step="100" min="0" value="'+esc(c.otros)+'"></div></div>'+
+    '<div id="k-res">'+calcResHTML(r,pv,ma)+'</div>'+
+    '<button class="btn sec w" id="k-save" style="margin-top:10px;min-height:46px">Registrar esta compra en el inventario</button></div></details>';
+}
+function calcResHTML(r,pv,ma){if(!(r.ckg>0))return '<p class="sm" style="margin:10px 0 0">Escribe cuánto pagaste para calcular.</p>';
+  const g1=pv-r.tot,mp=ma?porDia(ma):0,g2=mp-r.tot,col=x=>x/(r.tot||1)*100<70?'var(--bad)':'var(--ok)';
+  return '<div class="sum3" style="margin-top:12px;background:var(--or2);border-radius:14px;padding:10px 4px"><div><span>Por kilo</span><b class="num">'+fmt(r.ckg)+'</b></div><div><span>Por porción</span><b class="num" style="color:var(--or3)">'+fmt(r.porc)+'</b></div><div><span>Porciones</span><b>'+r.n+'</b></div></div>'+
+    '<p style="margin:10px 2px 0;font-size:15px">Almuerzo completo: <b class="num">'+fmt(r.tot)+'</b> (proteína + '+fmt(r.tot-r.porc)+' del resto)</p>'+
+    '<p style="margin:4px 2px 0;font-size:15px">Vendiendo a '+fmt(pv)+': ganas <b class="num" style="color:'+col(g1)+'">'+fmt(g1)+'</b> ('+pc(g1/(r.tot||1)*100)+')</p>'+
+    (ma?'<p style="margin:4px 2px 0;font-size:15px">Mensual (≈ '+fmt(mp)+'/día): ganas <b class="num" style="color:'+col(g2)+'">'+fmt(g2)+'</b> ('+pc(g2/(r.tot||1)*100)+')</p>':'');
+}
+function calcUpd(){const c=calcSt();c.prot=val('k-p');c.nombre=val('k-n');c.kg=val('k-kg');c.precio=val('k-$');c.g=val('k-g');c.otros=val('k-o');save();
+  $('#k-nw').hidden=!!c.prot;const l=S.lotes.find(x=>x.id===S.menu.loteId);$('#k-res').innerHTML=calcResHTML(calcRes(),l?l.precio:4500,activos()[0])}
+
 /* ---------- MENÚ Y PEDIDOS ---------- */
 function waText(l){const q=Math.max(0,l.n-vendidos(l.id)),disp=S.menu.disponible&&q>0;
   return '🍽️ *ALMUERZO DE HOY* 🍽️\n📅 '+fLarga(l.fecha)+'\n\n🥘 *'+l.nombre+'*\n'+(S.menu.desc?S.menu.desc+'\n':'')+'\n💵 *'+fmt(l.precio)+'*\n'+(disp?'✅ Quedan '+q+' porciones\n🛵 Retiro o delivery\n📲 Haz tu pedido respondiendo este mensaje':'❌ *AGOTADO* por hoy. ¡Gracias!')+'\n\n😋 Comida casera, hecha con cariño'}
 function rMenu(){
   const l=S.lotes.find(x=>x.id===S.menu.loteId);
-  let h='<div class="ttl">Menú del día</div>';
+  let h=calcHTML()+'<div class="ttl">Menú del día</div>';
   if(!l)h+='<div class="card empty">Aún no hay producción confirmada.<br><br><button class="btn" data-go="lote">Ir a la calculadora</button></div>';
   else{const vend=vendidos(l.id),q=Math.max(0,l.n-vend),disp=S.menu.disponible&&q>0;
     h+='<div class="card">'+(S.lotes.length>1?'<label for="m-l">Producción</label><select id="m-l">'+S.lotes.slice(0,15).map(x=>'<option value="'+x.id+'"'+(x.id===l.id?' selected':'')+'>'+fCorta(x.fecha)+' · '+esc(x.nombre)+'</option>').join('')+'</select>':'')+
@@ -388,9 +416,13 @@ function rMenu(){
       '<div class="row" style="margin-top:8px"><button class="chip '+ec+'" data-est="'+p.id+'">'+esc(p.estado)+' ▸</button><button class="chip '+(p.pago==='Pagado'?'Pagado':p.pago==='Mensual'?'Listo':'pp')+'" data-pago="'+p.id+'">'+(p.pago==='Pagado'?'✓ Pagado':p.pago==='Mensual'?'Mensual':'Por pagar')+'</button><button class="chip" data-ped="'+p.id+'" style="margin-left:auto">Editar</button></div></div>'});
   $('#v-menu').innerHTML=h;
 }
-$('#v-menu').addEventListener('input',e=>{const l=S.lotes.find(x=>x.id===S.menu.loteId);if(!l)return;if(e.target.id==='m-n')l.nombre=e.target.value;if(e.target.id==='m-d')S.menu.desc=e.target.value;save();const pre=$('#v-menu pre.wa');if(pre)pre.textContent=waText(l)});
-$('#v-menu').addEventListener('change',e=>{if(e.target.id==='m-l'){S.menu.loteId=e.target.value;save();rMenu()}});
+$('#v-menu').addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('k-')){calcUpd();return}const l=S.lotes.find(x=>x.id===S.menu.loteId);if(!l)return;if(e.target.id==='m-n')l.nombre=e.target.value;if(e.target.id==='m-d')S.menu.desc=e.target.value;save();const pre=$('#v-menu pre.wa');if(pre)pre.textContent=waText(l)});
+$('#v-menu').addEventListener('change',e=>{if(e.target.id==='k-p'){calcUpd();return}if(e.target.id==='m-l'){S.menu.loteId=e.target.value;save();rMenu()}});
 $('#v-menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='k-save'){const c=calcSt(),kg=+c.kg||0,pr=+c.precio||0;if(!(kg>0&&pr>0)){toast('Pon los kilos y lo que pagaste');return}
+    let i=c.prot?S.insumos.find(x=>x.id===c.prot):null;
+    if(!i){const n=(c.nombre||'').trim();if(!n){toast('Escribe el nombre de la proteína');return}i={id:uid(),nombre:n,cat:'prot',unidad:'kg',comprado:0,usado:0,cpu:0};S.insumos.push(i);c.prot=i.id}
+    ask('Registrar compra','Se suman <b>'+nf(kg)+' kg de '+esc(i.nombre)+'</b> por <b>'+fmt(pr)+'</b> al inventario.','Sí, registrar',()=>{const q=kg*1000,r=rem(i);i.cpu=(r*i.cpu+pr)/(r+q);i.comprado+=q;S.compras.push({id:uid(),fecha:hoy(),insumoId:i.id,nombre:i.nombre,monto:pr});save();rMenu();toast('Compra registrada en el inventario')},'ok');return}
   if(b.dataset.go)go(b.dataset.go);
   if(b.id==='m-sw'){S.menu.disponible=!b.classList.contains('on');save();rMenu()}
   if(b.id==='m-wa'){const l=S.lotes.find(x=>x.id===S.menu.loteId);copiar(waText(l))}
