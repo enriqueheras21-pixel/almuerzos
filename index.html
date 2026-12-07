@@ -180,14 +180,7 @@ function seed(){
     items:[['Carne para mechar',150],['Papas',250],['Zanahorias',50],['Repollo',0.1],['Aceite (botella 1 L)',0.02],['Pimienta negra',1],['Saborizador / caldo en sobre',0.4],['Envases térmicos',1]].map(([n,c])=>({id:uid(),insumoId:by(n),cant:c}))};
   const lote=confirmar(true);
   S.menu={loteId:lote.id,disponible:true,desc:'Carne mechada jugosita, puré de papas casero y ensalada de repollo con zanahoria.'};
-  const C=(nombre,tel)=>{const c={id:uid(),nombre,tel};S.clientes.push(c);return c};
-  const c1=C('Sra. Carmen','+56 9 8123 4567'),c2=C('Don Luis (taller)','+56 9 7012 3344'),c3=C('Paola','+56 9 6555 1020'),c4=C('Jorge (vecino)','');
-  const P=(c,cant,tipo,dir,notas,estado,pago)=>S.pedidos.push({id:uid(),fecha:d,loteId:lote.id,clienteId:c.id,cliente:c.nombre,cant,precio:4500,tipo,dir,notas,estado,pago});
-  P(c1,2,'Delivery','Pasaje Los Aromos 1234','Uno sin repollo','Entregado','Pagado');
-  P(c2,1,'Delivery','Av. Grecia 2550','Poco aliño','Entregado','Por pagar');
-  P(c3,1,'Retiro','','','Listo','Pagado');
-  P(c4,1,'Retiro','','','En preparación','Por pagar');
-  S.abonos.push({id:uid(),clienteId:c2.id,fecha:d,monto:2000,liq:false});
+
 }
 
 /* ---------- cálculos ---------- */
@@ -223,7 +216,7 @@ const porDia=(m,ym)=>{const n=diasMes(m,ym||mesKey());return n?Math.round((m.men
 const pagadoMes=(m,ym)=>S.pagosMes.filter(x=>x.mid===m.id&&x.mes===ym).reduce((a,x)=>a+x.monto,0);
 const activos=()=>S.mensuales.filter(m=>m.activo);
 const comenHoy=()=>activos().filter(m=>m.dias.includes(new Date().getDay()));
-function migrar(){if(!S.mensuales)S.mensuales=['Neiryta','Carlos','Mariangela'].map(n=>({id:uid(),nombre:n,tel:'',dir:'',dias:[1,2,3,4,5],activo:true}));S.mensuales.forEach(m=>{if(m.mensual==null)m.mensual=(m.precioDia||6000)*diasMes(m,mesKey())});if(!S.pagosMes)S.pagosMes=[]}
+function migrar(){if(!S.mensuales)S.mensuales=['Neiryta','Carlos','Mariangela'].map(n=>({id:uid(),nombre:n,tel:'',dir:'',dias:[1,2,3,4,5],activo:true}));S.mensuales.forEach(m=>{if(m.mensual==null)m.mensual=(m.precioDia||6000)*diasMes(m,mesKey())});if(!S.pagosMes)S.pagosMes=[];if(!S.limpio1){const dem=['Sra. Carmen','Don Luis (taller)','Paola','Jorge (vecino)'],ids=S.clientes.filter(c=>dem.includes(c.nombre)).map(c=>c.id);S.clientes=S.clientes.filter(c=>!ids.includes(c.id));S.pedidos=S.pedidos.filter(p=>!ids.includes(p.clienteId));S.abonos=S.abonos.filter(a=>!ids.includes(a.clienteId));S.limpio1=true}}
 function vendidos(loteId){return S.pedidos.filter(p=>p.loteId===loteId).reduce((a,p)=>a+(+p.cant||0),0)}
 function saldo(cid){const deuda=S.pedidos.filter(p=>p.clienteId===cid&&p.pago==='Por pagar').reduce((a,p)=>a+p.cant*p.precio,0);const ab=S.abonos.filter(a=>a.clienteId===cid&&!a.liq).reduce((a,b)=>a+b.monto,0);return deuda-ab}
 function liquidar(cid){S.pedidos.forEach(p=>{if(p.clienteId===cid&&p.pago==='Por pagar')p.pago='Pagado'});S.abonos.forEach(a=>{if(a.clienteId===cid)a.liq=true})}
@@ -443,7 +436,7 @@ function rCli(){
       '<div class="row" style="margin-top:8px">'+(deb>0?'<button class="btn ok" data-mp="'+m.id+'">Registrar pago</button>':'')+'<button class="btn ghost" data-me="'+m.id+'">Editar</button></div></div></details>'});
   h+='<button class="btn sec w" data-me="" style="margin-bottom:16px;min-height:46px">+ Agregar cliente mensual</button>';
   h+='<div class="ttl">Clientes ocasionales y fiados</div><div class="card"><div class="ith"><span class="sm">Total por cobrar</span><b class="num" style="font-size:24px;color:'+(tot>0?'var(--bad)':'var(--ok)')+'">'+fmt(tot)+'</b></div></div>'+
-    '<div class="row" style="margin-bottom:12px"><input id="c-q" placeholder="Buscar cliente" value="'+esc(ui.q)+'" style="flex:1"><button class="btn" id="c-new">+ Cliente</button></div>';
+    '<div class="row" style="margin-bottom:12px"><input id="c-q" placeholder="Buscar cliente" value="'+esc(ui.q)+'" style="flex:1"><button class="btn" id="c-new">+ Ocasional</button></div>';
   if(!L.length)h+='<p class="empty">No hay clientes todavía. Se crean solos al tomar un pedido.</p>';
   L.forEach(({c,s})=>{const ps=S.pedidos.filter(p=>p.clienteId===c.id).slice().reverse(),ab=S.abonos.filter(a=>a.clienteId===c.id).slice().reverse();
     h+='<details class="cat"><summary>'+esc(c.nombre)+'<span class="num" style="color:'+(s>0?'var(--bad)':'var(--ok)')+';font-weight:900">'+(s>0?'Debe '+fmt(s):'Al día')+'</span></summary><div class="body">'+
@@ -461,7 +454,7 @@ $('#v-cli').addEventListener('click',e=>{const b=e.target.closest('button');if(!
       [{label:'Registrar pago',cls:'ok',fn:()=>{const v=Math.round(+val('mpm'));if(!(v>0))return false;S.pagosMes.push({id:uid(),mid:m.id,mes:ym,monto:v,fecha:hoy()});save();rCli();toast(v>=deb?'¡'+m.nombre+' quedó al día!':'Pago registrado')}}])}
   if(b.id==='c-new'||b.dataset.ce){const c=b.dataset.ce?S.clientes.find(x=>x.id===b.dataset.ce):null;
     sheet(c?'Editar cliente':'Nuevo cliente','<label for="cn">Nombre</label><input id="cn" value="'+esc(c?c.nombre:'')+'"><label for="ct">Teléfono</label><input id="ct" type="tel" inputmode="tel" value="'+esc(c?c.tel:'')+'">',
-      [{label:'Guardar',fn:()=>{const n=val('cn').trim();if(!n)return false;if(c){c.nombre=n;c.tel=val('ct').trim();S.pedidos.forEach(p=>{if(p.clienteId===c.id)p.cliente=n})}else cliente(n,val('ct').trim());save();rCli()}}])}
+      (c?[{label:'Eliminar',cls:'ghost',fn:()=>{ask('Eliminar cliente','¿Eliminar a <b>'+esc(c.nombre)+'</b> con sus pedidos y abonos?','Sí, eliminar',()=>{S.clientes=S.clientes.filter(x=>x!==c);S.pedidos=S.pedidos.filter(p=>p.clienteId!==c.id);S.abonos=S.abonos.filter(a=>a.clienteId!==c.id);save();render();toast('Cliente eliminado')});return false}}]:[]).concat([{label:'Guardar',fn:()=>{const n=val('cn').trim();if(!n)return false;if(c){c.nombre=n;c.tel=val('ct').trim();S.pedidos.forEach(p=>{if(p.clienteId===c.id)p.cliente=n})}else cliente(n,val('ct').trim());save();rCli()}}]))}
   if(b.dataset.ab){const c=S.clientes.find(x=>x.id===b.dataset.ab),s=saldo(c.id);
     sheet('Abono de '+c.nombre,'<p>Debe <b class="num">'+fmt(s)+'</b>.</p><label for="am">Monto del abono ($)</label><input id="am" type="number" inputmode="numeric" min="1" step="1">',
       [{label:'Registrar abono',cls:'ok',fn:()=>{const m=Math.round(+val('am'));if(!(m>0))return false;S.abonos.push({id:uid(),clienteId:c.id,fecha:hoy(),monto:Math.min(m,s),liq:false});if(saldo(c.id)<=0)liquidar(c.id);save();render();toast(saldo(c.id)<=0?'¡Quedó al día!':'Abono registrado')}}])}
