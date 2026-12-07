@@ -175,7 +175,7 @@ function seed(){
     I('Papas','verd','kg',10,12000),I('Zanahorias','verd','kg',5,5000),I('Repollo','verd','un',3,3000),I('Lechuga','verd','un',4,3200),I('Tomates','verd','kg',3,4500),I('Cebollas','verd','kg',4,3600),
     I('Pimienta negra','esp','g',200,3500),I('Comino','esp','g',100,1500),I('Orégano','esp','g',50,900),I('Ajo en polvo','esp','g',100,1200),I('Sal','esp','kg',1,700),I('Saborizador / caldo en sobre','esp','sobres',15,4500),
     I('Consomé en sobre','extra','sobres',10,3000),I('Gelatina (postre)','extra','un',10,5000),I('Envases térmicos','extra','un',50,7500)];
-  S={insumos:ins,lotes:[],pedidos:[],clientes:[],abonos:[],compras:ins.map(x=>({id:uid(),fecha:d,insumoId:x.id,nombre:x.nombre,monto:Math.round(x.cpu*x.comprado)})),menu:{loteId:null,disponible:true,desc:''},ejemplo:true};
+  S={insumos:ins,lotes:[],pedidos:[],clientes:[],abonos:[],compras:ins.map(x=>({id:uid(),fecha:d,insumoId:x.id,nombre:x.nombre,monto:Math.round(x.cpu*x.comprado),cant:x.comprado})),menu:{loteId:null,disponible:true,desc:''},ejemplo:true};
   const by=n=>ins.find(x=>x.nombre===n).id;
   S.draft={nombre:'Carne mechada con puré y ensalada',n:5,precio:4500,modo:'plato',alTipo:'monto',alVal:50,
     items:[['Carne para mechar',150],['Papas',250],['Zanahorias',50],['Repollo',0.1],['Aceite (botella 1 L)',0.02],['Pimienta negra',1],['Saborizador / caldo en sobre',0.4],['Envases térmicos',1]].map(([n,c])=>({id:uid(),insumoId:by(n),cant:c}))};
@@ -239,7 +239,8 @@ function rInv(){
   const tot=S.insumos.reduce((a,i)=>a+rem(i)*i.cpu,0),low=S.insumos.filter(isLow),q=ui.iq.trim().toLowerCase();
   let h='<div class="card sum3"><div><span>En bodega</span><b class="num">'+fmt(tot)+'</b></div><div><span>Insumos</span><b>'+S.insumos.length+'</b></div><div><span>Poco stock</span><b style="color:'+(low.length?'var(--bad)':'var(--ok)')+'">'+low.length+'</b></div></div>'+
     (low.length?'<p style="margin:-2px 4px 8px;color:var(--bad);font-weight:800;font-size:14px">⚠ '+low.map(i=>esc(i.nombre)).join(', ')+'</p>':'')+
-    '<div class="row" style="margin-bottom:8px;flex-wrap:nowrap"><input id="i-q" type="search" placeholder="Buscar insumo…" value="'+esc(ui.iq)+'"><button class="btn" id="i-new" style="flex:none;min-height:46px">+ Nuevo</button></div>';
+    '<div class="row" style="margin-bottom:8px"><button class="btn ok" id="i-buy" style="min-height:54px;font-size:17px">🛒 Registrar compra</button><button class="btn sec" id="i-new" style="flex:none;min-height:54px">+ Producto</button></div>'+
+    '<input id="i-q" type="search" placeholder="Buscar insumo…" value="'+esc(ui.iq)+'" style="margin-bottom:8px">';
   let any=false;
   CATS.forEach(([k,n])=>{
     const all=S.insumos.filter(i=>i.cat===k),L=q?all.filter(i=>i.nombre.toLowerCase().includes(q)):all;
@@ -259,13 +260,8 @@ $('#v-inv').addEventListener('toggle',e=>{const d=e.target;if(!(d.dataset&&d.dat
   if(d.open){Object.keys(ui.open).forEach(k=>ui.open[k]=false);document.querySelectorAll('#v-inv details.cat[open]').forEach(x=>{if(x!==d)x.open=false});setTimeout(()=>{try{d.scrollIntoView({behavior:'smooth',block:'start'})}catch(x){}},30)}
   ui.open[d.dataset.cat]=d.open;saveOpen()},true);
 $('#v-inv').addEventListener('input',e=>{if(e.target.id==='i-q'){ui.iq=e.target.value;const pos=e.target.selectionStart;rInv();const i=$('#i-q');i.focus();try{i.setSelectionRange(pos,pos)}catch(x){}}});
-$('#v-inv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='i-new')fInsumo(null,'prot');if(b.dataset.new)fInsumo(null,b.dataset.new);if(b.dataset.i)fItem(b.dataset.i)});
-function fItem(id){const i=S.insumos.find(x=>x.id===id),r=rem(i),p=i.comprado?r/i.comprado*100:0,lo=isLow(i);
-  sheet(i.nombre,'<p class="sm">'+CATN[i.cat]+'</p><div class="bar"><i class="'+(lo?'lo':p<50?'me':'')+'" style="width:'+Math.min(100,p)+'%"></i></div>'+
-    '<p>Compraste '+qty(i,i.comprado)+' → Usado '+qty(i,i.usado)+' → <b>Quedan '+qty(i,r)+'</b>'+(lo?' <span class="tag r">Bajo stock</span>':'')+'</p>'+
-    '<p class="sm">Costo: '+cpuTxt(i)+'<br>Valor en bodega: <b class="num" style="color:var(--ink)">'+fmt(r*i.cpu)+'</b></p>',
-    [{label:'Editar',cls:'ghost',fn:()=>{fInsumo(id);return false}},{label:'+ Registrar compra',fn:()=>{fCompra(id);return false}}]);
-}
+$('#v-inv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='i-new')fInsumo(null,'prot');if(b.id==='i-buy')fCompra(null);if(b.dataset.new)fInsumo(null,b.dataset.new);if(b.dataset.i)fItem(b.dataset.i)});
+function fItem(id){fCompra(id)}
 function unitOpts(sel){return [['kg','Kilos (kg)'],['g','Gramos (g)'],['sobres','Sobres'],['un','Unidades']].map(([v,t])=>'<option value="'+v+'"'+(v===sel?' selected':'')+'>'+t+'</option>').join('')}
 function catOpts(sel){return CATS.map(([v,t])=>'<option value="'+v+'"'+(v===sel?' selected':'')+'>'+t+'</option>').join('')}
 function fInsumo(id,cat){
@@ -275,7 +271,7 @@ function fInsumo(id,cat){
       '<div class="g2"><div><label for="f-u">Unidad</label><select id="f-u">'+unitOpts('kg')+'</select></div><div><label for="f-q">Cantidad comprada</label><input id="f-q" type="number" inputmode="decimal" step="any" min="0"></div></div>'+
       '<label for="f-$">Costo total de la compra ($)</label><input id="f-$" type="number" inputmode="numeric" min="0" step="1"><p class="sm" id="pv"></p>',
       [{label:'Guardar insumo',fn:()=>{const n=val('f-n').trim(),u=val('f-u'),q=+val('f-q'),c=+val('f-$');if(!n||!(q>0)||!(c>=0)){toast('Completa nombre, cantidad y costo');return false}
-        const b=toBase(u,q),i={id:uid(),nombre:n,cat:val('f-c'),unidad:u,comprado:b,usado:0,cpu:c/b};S.insumos.push(i);S.compras.push({id:uid(),fecha:hoy(),insumoId:i.id,nombre:n,monto:c});ui.open[i.cat]=true;saveOpen();save();render();toast('Insumo agregado')}}]);
+        const b=toBase(u,q),i={id:uid(),nombre:n,cat:val('f-c'),unidad:u,comprado:b,usado:0,cpu:c/b};S.insumos.push(i);S.compras.push({id:uid(),fecha:hoy(),insumoId:i.id,nombre:n,monto:c,cant:b});ui.open[i.cat]=true;saveOpen();save();render();toast('Insumo agregado')}}]);
     const pv=()=>{const u=val('f-u'),q=+val('f-q'),c=+val('f-$');$('#pv').textContent=q>0&&c>0?'Costo calculado: '+cpuTxt({unidad:u,cpu:c/toBase(u,q)}):'La app calcula sola el costo por gramo, sobre o unidad.'};
     $('#shb').oninput=pv;pv();return;
   }
@@ -285,11 +281,34 @@ function fInsumo(id,cat){
      {label:'Guardar',fn:()=>{const n=val('f-n').trim();if(!n)return false;e.nombre=n;e.cat=val('f-c');const r=toBase(e.unidad,Math.max(0,+val('f-r')||0));if(Math.abs(r-rem(e))>1e-6){e.usado=Math.max(0,e.comprado-r);if(r>e.comprado){e.comprado=r;e.usado=0}}save();render();toast('Cambios guardados')}}]);
 }
 function fCompra(id){
-  const e=S.insumos.find(x=>x.id===id);const ul=e.unidad==='kg'?'kg':uPlate(e);
-  sheet('Compra: '+e.nombre,'<p class="sm">Ahora quedan '+qty(e,rem(e))+' a '+cpuTxt(e)+'.</p><div class="g2"><div><label for="f-q">Cantidad ('+ul+')</label><input id="f-q" type="number" inputmode="decimal" step="any" min="0"></div><div><label for="f-$">Costo total ($)</label><input id="f-$" type="number" inputmode="numeric" min="0" step="1"></div></div><p class="sm" id="pv"></p>',
-    [{label:'Sumar al inventario',fn:()=>{const q=toBase(e.unidad,+val('f-q')),c=+val('f-$');if(!(q>0)||!(c>=0)){toast('Indica cantidad y costo');return false}
-      const r=rem(e);e.cpu=(r*e.cpu+c)/(r+q);e.comprado+=q;S.compras.push({id:uid(),fecha:hoy(),insumoId:e.id,nombre:e.nombre,monto:c});save();render();toast('Compra registrada · costo promedio recalculado')}}]);
-  const pv=()=>{const q=toBase(e.unidad,+val('f-q')),c=+val('f-$');$('#pv').textContent=q>0&&c>0?'Nuevo costo promedio: '+cpuTxt({unidad:e.unidad,cpu:(rem(e)*e.cpu+c)/(rem(e)+q)}):''};$('#shb').oninput=pv;
+  const pre=id?S.insumos.find(x=>x.id===id):null;
+  const opts=CATS.map(([k,n])=>{const L=S.insumos.filter(i=>i.cat===k);return L.length?'<optgroup label="'+n+'">'+L.map(i=>'<option value="'+i.id+'"'+(pre&&pre.id===i.id?' selected':'')+'>'+esc(i.nombre)+'</option>').join('')+'</optgroup>':''}).join('');
+  sheet(pre?pre.nombre:'Registrar compra',
+    (pre?'':'<label for="f-i" style="margin-top:0">¿Qué compraste?</label><select id="f-i"><option value="">— Elige el producto —</option>'+opts+'</select>')+
+    '<div id="f-info" class="sm" style="margin:6px 2px"></div>'+
+    '<div class="g2"><div><label for="f-q" id="f-ql">Cantidad</label><input id="f-q" type="number" inputmode="decimal" step="any" min="0" placeholder="Ej: 10"></div><div><label for="f-$">Costo total ($)</label><input id="f-$" type="number" inputmode="numeric" min="0" step="100" placeholder="Ej: 45000"></div></div>'+
+    '<div id="pv"></div><div id="f-hist"></div>',
+    [].concat(pre?[{label:'Editar datos',cls:'ghost',fn:()=>{fInsumo(pre.id);return false}}]:[]).concat([{label:'Guardar compra',cls:'ok',fn:()=>{
+      const e=S.insumos.find(x=>x.id===(pre?pre.id:val('f-i')));if(!e){toast('Elige el producto');return false}
+      const q=toBase(e.unidad,+val('f-q')),c=+val('f-$');if(!(q>0)||!(c>0)){toast('Pon la cantidad y el costo');return false}
+      const r=rem(e);e.cpu=(r*e.cpu+c)/(r+q);e.comprado+=q;S.compras.push({id:uid(),fecha:hoy(),insumoId:e.id,nombre:e.nombre,monto:c,cant:q});save();render();toast('Compra guardada: '+qty(e,q)+' de '+e.nombre+' por '+fmt(c))}}]));
+  const cur=()=>pre||S.insumos.find(x=>x.id===val('f-i'));
+  const upd=()=>{const e=cur(),pv=$('#pv'),inf=$('#f-info'),h=$('#f-hist');
+    if(!e){inf.textContent='';pv.innerHTML='';h.innerHTML='';$('#f-ql').textContent='Cantidad';return}
+    const ul=e.unidad==='kg'?'kg':e.unidad==='g'?'g':e.unidad==='sobres'?'sobres':'unidades';$('#f-ql').textContent='Cantidad ('+ul+')';
+    const r=rem(e),p=e.comprado?r/e.comprado*100:0;
+    inf.innerHTML='<div class="bar"><i class="'+(isLow(e)?'lo':p<50?'me':'')+'" style="width:'+Math.min(100,p)+'%"></i></div>Hoy quedan <b style="color:var(--ink)">'+qty(e,r)+'</b> · costo actual '+cpuTxt(e);
+    const q=toBase(e.unidad,+val('f-q')),c=+val('f-$');
+    if(q>0&&c>0){const u=c/q,nu=(r*e.cpu+c)/(r+q),g=+(S.calc&&S.calc.g)||150;
+      pv.innerHTML='<div class="sum3" style="background:var(--or2);border-radius:14px;padding:10px 4px;margin-top:10px">'+
+        (isW(e.unidad)?'<div><span>Por kilo</span><b class="num">'+fmt(u*1000)+'</b></div>'+(e.cat==='prot'?'<div><span>Porción '+g+' g</span><b class="num" style="color:var(--or3)">'+fmt(u*g)+'</b></div><div><span>Porciones</span><b>'+Math.floor(q/g)+'</b></div>':'<div><span>Por 100 g</span><b class="num">'+fmt(u*100)+'</b></div><div><span>Quedarán</span><b style="font-size:15px">'+qty(e,r+q)+'</b></div>')
+        :'<div><span>Por '+(e.unidad==='sobres'?'sobre':'unidad')+'</span><b class="num">'+fmt(u)+'</b></div><div><span>Quedarán</span><b>'+qty(e,r+q)+'</b></div><div><span>Promedio</span><b class="num" style="font-size:15px">'+fmt(nu)+'</b></div>')+
+        '</div>'+(r>0&&Math.abs(nu-u)/u>0.01?'<p class="sm" style="margin:6px 2px 0">Con lo que ya tenías, el costo promedio queda en '+cpuTxt({unidad:e.unidad,cpu:nu})+'.</p>':'');
+    }else pv.innerHTML='';
+    const H=S.compras.filter(x=>x.insumoId===e.id).slice(-5).reverse();
+    h.innerHTML=H.length?'<p style="margin:12px 2px 4px;font-weight:800">Últimas compras</p><table>'+H.map(x=>'<tr><td>'+fCorta(x.fecha)+'</td><td>'+(x.cant?qty(e,x.cant):'')+'</td><td class="n num">'+fmt(x.monto)+'</td><td class="n num sm">'+(x.cant?(isW(e.unidad)?fmt(x.monto/x.cant*1000)+'/kg':fmt(x.monto/x.cant)+'/u'):'')+'</td></tr>').join('')+'</table>':'';
+  };
+  $('#shb').oninput=upd;$('#shb').onchange=upd;upd();
 }
 
 /* ---------- ESCANDALLO ---------- */
@@ -422,7 +441,7 @@ $('#v-menu').addEventListener('click',e=>{const b=e.target.closest('button');if(
   if(b.id==='k-save'){const c=calcSt(),kg=+c.kg||0,pr=+c.precio||0;if(!(kg>0&&pr>0)){toast('Pon los kilos y lo que pagaste');return}
     let i=c.prot?S.insumos.find(x=>x.id===c.prot):null;
     if(!i){const n=(c.nombre||'').trim();if(!n){toast('Escribe el nombre de la proteína');return}i={id:uid(),nombre:n,cat:'prot',unidad:'kg',comprado:0,usado:0,cpu:0};S.insumos.push(i);c.prot=i.id}
-    ask('Registrar compra','Se suman <b>'+nf(kg)+' kg de '+esc(i.nombre)+'</b> por <b>'+fmt(pr)+'</b> al inventario.','Sí, registrar',()=>{const q=kg*1000,r=rem(i);i.cpu=(r*i.cpu+pr)/(r+q);i.comprado+=q;S.compras.push({id:uid(),fecha:hoy(),insumoId:i.id,nombre:i.nombre,monto:pr});save();rMenu();toast('Compra registrada en el inventario')},'ok');return}
+    ask('Registrar compra','Se suman <b>'+nf(kg)+' kg de '+esc(i.nombre)+'</b> por <b>'+fmt(pr)+'</b> al inventario.','Sí, registrar',()=>{const q=kg*1000,r=rem(i);i.cpu=(r*i.cpu+pr)/(r+q);i.comprado+=q;S.compras.push({id:uid(),fecha:hoy(),insumoId:i.id,nombre:i.nombre,monto:pr,cant:q});save();rMenu();toast('Compra registrada en el inventario')},'ok');return}
   if(b.dataset.go)go(b.dataset.go);
   if(b.id==='m-sw'){S.menu.disponible=!b.classList.contains('on');save();rMenu()}
   if(b.id==='m-wa'){const l=S.lotes.find(x=>x.id===S.menu.loteId);copiar(waText(l))}
