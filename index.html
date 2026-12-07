@@ -316,7 +316,7 @@ function fCompra(id){
 function rLote(){
   const dr=S.draft;
   let h='<div class="mini n" id="mini"></div><div class="card"><label for="d-nom" style="margin-top:0">Plato de hoy</label><input id="d-nom" data-d="nombre" value="'+esc(dr.nombre)+'" placeholder="Ej: Pollo arvejado con arroz">'+
-    '<div class="g2"><div><label for="d-n">¿Cuántos almuerzos?</label><input id="d-n" data-d="n" type="number" inputmode="numeric" min="1" step="1" value="'+esc(dr.n)+'"></div><div><label for="d-p">Precio de venta ($)</label><input id="d-p" data-d="precio" type="number" inputmode="numeric" min="0" step="100" value="'+esc(dr.precio)+'"></div></div></div>';
+    '<div class="g2"><div><label for="d-n">¿Cuántos almuerzos?</label><input id="d-n" data-d="n" type="number" inputmode="numeric" min="1" step="1" value="'+esc(dr.n)+'"></div><div><label for="d-p">Precio ocasional ($)</label><input id="d-p" data-d="precio" type="number" inputmode="numeric" min="0" step="100" value="'+esc(dr.precio)+'"></div></div></div>';
   h+='<div class="card"><div class="ith" style="margin-bottom:6px"><b>Ingredientes</b><span class="sm">cantidades por:</span></div><div class="seg" id="modo"><button data-m="plato" class="'+(dr.modo==='plato'?'on':'')+'">Por almuerzo</button><button data-m="lote" class="'+(dr.modo==='lote'?'on':'')+'">Total del lote</button></div>'+
     '<div class="adds">'+CATS.map(([k])=>'<button class="btn sec" data-add="'+k+'">+ '+CATS_SHORT[k]+'</button>').join('')+'</div>';
   if(!dr.items.length)h+='<p class="empty">Elige ingredientes de tu inventario con los botones de arriba.</p>';
@@ -331,34 +331,29 @@ function rLote(){
   h+='<details class="more"><summary>Producciones registradas ('+S.lotes.length+')</summary><div class="card">'+(L.length?'<table><tr><th>Fecha</th><th>Plato</th><th class="n">Costo</th><th></th></tr>'+L.map(l=>'<tr><td>'+fCorta(l.fecha)+'</td><td>'+esc(l.nombre)+' ×'+l.n+'</td><td class="n num">'+fmt(l.costoTotal)+'</td><td class="n"><button class="chip" data-anul="'+l.id+'">Anular</button></td></tr>').join('')+'</table>':'<p class="sm">Todavía no hay.</p>')+'</div></details>';
   $('#v-lote').innerHTML=h;rCalc();
 }
+function clientesValor(precio){const ym=mesKey();return activos().map(m=>{const d=diasMes(m,ym);return {n:m.nombre,det:fmt(m.mensual)+' ÷ '+d+' días',v:d?m.mensual/d:0,m}}).concat([{n:'Ocasional',det:'precio del menú',v:+precio||0}])}
 function rCalc(){
-  const c=calc(S.draft);
+  const c=calc(S.draft),L=clientesValor(c.precio).filter(x=>x.v>0);
   c.rows.forEach(r=>{const el=document.getElementById('c-'+r.it.id);if(el)el.textContent=fmt(r.costo)+' por plato · '+(c.costo?pc(r.costo/c.costo*100):'0%')+(S.draft.modo==='plato'?' · lote '+qty(r.ins,r.per*c.n):'')});
-  const gan=c.precio-c.costo,m=c.margen;
-  const cls=c.costo<=0?'n':m<70?'r':m<=100?'v':'a';
-  const msg={n:'Agrega ingredientes',r:'Baja rentabilidad (menos de 70%)',v:'Ganancia ideal (70% a 100%)',a:'Excelente (más de 100%)'}[cls];
-  const mi=$('#mini');if(mi){mi.className='mini '+cls;mi.innerHTML=c.costo>0?'<span><b class="num">'+pc(m)+'</b> ganancia</span><span class="num" style="text-align:right">Costo '+fmt(c.costo)+'/plato<br>Gana '+fmt(gan)+' c/u</span>':'<span>Agrega ingredientes para calcular</span>'}
-  let h='<div class="sema '+cls+'"><div style="font-weight:800">'+msg+'</div><div class="ith" style="color:#fff"><span class="big num">'+(c.costo>0?pc(m):'—')+'</span><span style="font-size:13px;text-align:right">de ganancia<br>sobre el costo</span></div>'+
-    '<div class="kv"><div>Costo plato<b class="num">'+fmt(c.costo)+'</b></div><div>Precio<b class="num">'+fmt(c.precio)+'</b></div><div>Gana por plato<b class="num">'+fmt(gan)+'</b></div>'+
-    '<div>Costo lote<b class="num">'+fmt(c.costo*c.n)+'</b></div><div>Venta lote<b class="num">'+fmt(c.precio*c.n)+'</b></div><div>Ganancia lote<b class="num">'+fmt(gan*c.n)+'</b></div></div></div>';
-  if(c.costo>0){
+  const mg=x=>c.costo?(x.v-c.costo)/c.costo*100:0,clsOf=p=>c.costo<=0?'n':p<70?'r':p<=100?'v':'a',colOf=p=>p<70?'var(--bad)':p<=100?'var(--ok)':'var(--bl)';
+  const low=L.length?L.reduce((a,x)=>mg(x)<mg(a)?x:a):null,cls=low?clsOf(mg(low)):'n';
+  // ingreso estimado del lote: mensuales que comen hoy + el resto ocasionales
+  const mh=comenHoy(),ym=mesKey(),vm=mh.map(m=>{const d=diasMes(m,ym);return d?m.mensual/d:0}),nOc=Math.max(0,c.n-mh.length),ingL=vm.slice(0,c.n).reduce((a,x)=>a+x,0)+nOc*c.precio,ganL=ingL-c.costo*c.n;
+  const mi=$('#mini');if(mi){mi.className='mini '+cls;mi.innerHTML=c.costo>0?'<span style="flex:none">Costo<br><b class="num">'+fmt(c.costo)+'</b></span><span style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;flex:1">'+L.map(x=>'<span style="background:rgba(255,255,255,.22);border-radius:10px;padding:2px 7px;font-size:12.5px;white-space:nowrap">'+esc(x.n.split(' ')[0])+' '+pc(mg(x))+'</span>').join('')+'</span>':'<span>Agrega ingredientes para calcular</span>'}
+  let h='<div class="card" style="padding-top:10px"><div class="ith"><b>Ganancia por cliente</b><span class="num sm">plato '+fmt(c.costo)+'</span></div>'+
+    (c.costo>0?'<table>'+L.map(x=>{const g=x.v-c.costo,p=mg(x);return '<tr><td><b>'+esc(x.n)+'</b><br><small class="sm">'+x.det+' = '+fmt(x.v)+' el plato</small></td><td class="n num" style="vertical-align:middle"><b style="color:'+colOf(p)+'">'+fmt(g)+'</b><br><small>'+pc(p)+'</small></td></tr>'}).join('')+'</table>'+
+      '<div class="sum3" style="margin-top:10px;background:var(--or2);border-radius:14px;padding:10px 4px"><div><span>Costo lote ('+c.n+')</span><b class="num">'+fmt(c.costo*c.n)+'</b></div><div><span>Ingreso lote</span><b class="num">'+fmt(ingL)+'</b></div><div><span>Ganancia lote</span><b class="num" style="color:'+(ganL>=0?'var(--ok)':'var(--bad)')+'">'+fmt(ganL)+'</b></div></div>'+
+      '<p class="sm" style="margin:6px 2px 0">Ingreso del lote: '+(mh.length?Math.min(mh.length,c.n)+' mensual'+(Math.min(mh.length,c.n)===1?'':'es')+' de hoy con su valor':'hoy no comen mensuales')+(nOc?' + '+nOc+' ocasional'+(nOc===1?'':'es')+' a '+fmt(c.precio):'')+'.</p>'
+     :'<p class="sm">Agrega ingredientes para ver cuánto ganas con cada cliente.</p>')+
+    (mh.length&&c.n<mh.length?'<p style="margin:8px 0 0;color:var(--bad);font-weight:800">⚠ El lote tiene menos almuerzos ('+c.n+') que mensuales de hoy ('+mh.length+').</p>':'')+'</div>';
+  if(c.costo>0&&low){
     const share='<div class="card"><b>¿En qué se va el costo del plato?</b>'+CATS.map(([k])=>{const p=c.cats[k]/c.costo*100;return '<div class="share"><span>'+CATS_SHORT[k]+'</span><div class="bar"><i class="me" style="width:'+p+'%"></i></div><span class="num" style="text-align:right">'+pc(p)+'</span></div>'}).join('')+'</div>';
     const g={prot:0,carb:0,verd:0};c.rows.forEach(r=>{if(isW(r.ins.unidad)&&g[r.cat]!=null)g[r.cat]+=r.per});
-    const max70=c.precio/1.7,max100=c.precio/2,f=max70/c.costo;
-    const por=Object.entries(g).filter(([,v])=>v>0).map(([k,v])=>nf(v*f,0)+' g de '+{prot:'proteína',carb:'carbohidratos',verd:'verduras'}[k]);
-    h+='<details class="more"'+(m<70?' open':'')+'><summary>Sugerencia de porciones y detalle del costo</summary><div class="sug card" style="background:var(--or2)"><p style="margin:6px 0">'+(c.precio>0?'Para ganar entre 70% y 100%, cada plato debe costar entre <b class="num">'+fmt(max100)+'</b> y <b class="num">'+fmt(max70)+'</b>.':'Pon un precio de venta para calcular.')+'</p>'+
-      (c.precio>0&&por.length?'<p style="margin:6px 0">'+(m<70?'Para llegar al 70%, cada plato debe llevar <b>máximo ':'Con este precio, cada plato puede llevar <b>hasta ')+por.join(', ')+'</b> (manteniendo las mismas proporciones).</p>':'')+
-      '<p style="margin:6px 0">Precio mínimo sugerido (70%): <b class="num">'+fmt(ceil100(c.costo*1.7))+'</b> · Para 100%: <b class="num">'+fmt(ceil100(c.costo*2))+'</b></p></div>'+share+'</details>';
-  }
-  const mh=comenHoy(),ma=activos();
-  if(ma.length){
-    const lista=(mh.length?mh:ma);
-    h+='<div class="card"><div class="ith"><b>Clientes mensuales</b><span class="sm">'+(mh.length?'hoy comen '+mh.length:'hoy no les toca')+'</span></div>'+
-      (c.costo>0?lista.map(m=>{const pd=porDia(m),g=pd-c.costo,pc2=c.costo?g/c.costo*100:0,col=pc2<70?'var(--bad)':pc2<=100?'var(--ok)':'var(--bl)';
-        return '<div class="ith" style="padding:7px 0;border-top:1px solid var(--line)"><span style="flex:1;min-width:0"><b style="font-size:15px">'+esc(m.nombre)+'</b><br><small class="sm">Cobro '+fmt(m.mensual)+'/mes · plato '+fmt(c.costo)+'</small></span><span class="num" style="text-align:right;font-weight:900;flex:none;color:'+col+'">+'+fmt(g)+'<br><small>'+pc(pc2)+'</small></span></div>'}).join('')+
-        '<p class="sm" style="margin:6px 0 0">Con este plato, en '+mesNombre(mesKey())+' los mensuales te dejarían <b class="num" style="color:var(--ink)">'+fmt(lista.reduce((a,m)=>a+(m.mensual||0)-c.costo*diasMes(m,mesKey()),0))+'</b> de ganancia.</p>'
-      :'<p class="sm">Agrega ingredientes para ver cuánto ganas con cada uno.</p>')+
-      (mh.length&&(+S.draft.n||0)<mh.length?'<p style="margin:8px 0 0;color:var(--bad);font-weight:800">⚠ El lote tiene menos almuerzos ('+(+S.draft.n||0)+') que mensuales de hoy ('+mh.length+').</p>':'')+'</div>';
+    const max70=low.v/1.7,f=max70/c.costo,por=Object.entries(g).filter(([,v])=>v>0).map(([k,v])=>nf(v*f,0)+' g de '+{prot:'proteína',carb:'carbohidratos',verd:'verduras'}[k]);
+    h+='<details class="more"'+(mg(low)<70?' open':'')+'><summary>Sugerencia de porciones y detalle del costo</summary><div class="sug card" style="background:var(--or2)">'+
+      '<p style="margin:6px 0">El que menos te deja es <b>'+esc(low.n)+'</b> ('+fmt(low.v)+' el plato). Para ganar al menos 70% con todos, el plato debe costar máximo <b class="num">'+fmt(max70)+'</b>.</p>'+
+      (por.length?'<p style="margin:6px 0">'+(mg(low)<70?'Para lograrlo, cada plato debe llevar <b>máximo ':'Hoy podrías llegar <b>hasta ')+por.join(', ')+'</b> (mismas proporciones).</p>':'')+
+      '<p style="margin:6px 0">Precio ocasional mínimo (70%): <b class="num">'+fmt(ceil100(c.costo*1.7))+'</b> · Para 100%: <b class="num">'+fmt(ceil100(c.costo*2))+'</b></p></div>'+share+'</details>';
   }
   $('#calc').innerHTML=h;
 }
