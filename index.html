@@ -410,12 +410,45 @@ function calcResHTML(r,pv){if(!(r.ckg>0))return '<p class="sm" style="margin:10p
 function calcUpd(){const c=calcSt();c.prot=val('k-p');c.nombre=val('k-n');c.kg=val('k-kg');c.precio=val('k-$');c.g=val('k-g');c.otros=val('k-o');save();
   $('#k-nw').hidden=!!c.prot;const l=S.lotes.find(x=>x.id===S.menu.loteId);$('#k-res').innerHTML=calcResHTML(calcRes(),l?l.precio:4500)}
 
+/* ---------- ARMAR EL ALMUERZO (conectado al escandallo) ---------- */
+const SLOTS=[['prot','Proteína','🍗'],['carb','Arroz, fideos o papas','🍚'],['verd','Ensalada y verduras','🥗'],['esp','Aderezo, aliños y caldos','🧂'],['extra','Sopa, postre y envase','🥡']];
+function slotOf(it){if(it.slot)return it.slot;const i=S.insumos.find(x=>x.id===it.insumoId);if(!i)return 'extra';if(i.cat==='verd'&&/papa/i.test(i.nombre))return 'carb';return i.cat}
+function defCant(i,slot){if(isW(i.unidad))return {prot:150,carb:/papa/i.test(i.nombre)?250:90,verd:60,esp:3,extra:50}[slot];if(i.unidad==='sobres')return slot==='esp'?0.2:1;return slot==='verd'?0.1:1}
+function insOpts(sel,slot){const pri=slot==='carb'?['carb','verd']:[slot];const ord=[...pri,...CATS.map(c=>c[0]).filter(k=>!pri.includes(k))];
+  return ord.map(k=>{const L=S.insumos.filter(i=>i.cat===k);return L.length?'<optgroup label="'+CATN[k]+'">'+L.map(i=>'<option value="'+i.id+'"'+(i.id===sel?' selected':'')+'>'+esc(i.nombre)+'</option>').join('')+'</optgroup>':''}).join('')}
+function armarHTML(){const dr=S.draft;
+  if(dr.modo==='lote'){const n=Math.max(1,+dr.n||1);dr.items.forEach(it=>it.cant=+((+it.cant||0)/n).toFixed(3));dr.modo='plato';save()}
+  let h='<details class="more" id="armar" open><summary>🍽️ Armar el almuerzo de hoy</summary><div class="card">'+
+    '<label for="a-nom" style="margin-top:0">Nombre del plato</label><input id="a-nom" value="'+esc(dr.nombre)+'" placeholder="Ej: Pollo asado con arroz y ensalada">'+
+    '<div class="g2"><div><label for="a-n">¿Cuántos almuerzos?</label><input id="a-n" type="number" inputmode="numeric" min="1" step="1" value="'+esc(dr.n)+'"></div><div><label for="a-p">Precio ocasional ($)</label><input id="a-p" type="number" inputmode="numeric" min="0" step="100" value="'+esc(dr.precio)+'"></div></div>';
+  SLOTS.forEach(([k,n,ic])=>{const rows=dr.items.filter(it=>slotOf(it)===k);
+    h+='<div style="margin-top:14px"><div class="ith"><b style="font-size:16px">'+ic+' '+n+'</b><span class="num sm" id="as-'+k+'"></span></div>';
+    rows.forEach(it=>{const i=S.insumos.find(x=>x.id===it.insumoId);if(!i)return;
+      h+='<div class="ing" style="grid-template-columns:minmax(0,1fr) 78px auto"><select data-ai="'+it.id+'" style="min-height:44px;padding:6px 8px">'+insOpts(i.id,k)+'</select><input data-aq="'+it.id+'" type="number" inputmode="decimal" step="any" min="0" value="'+esc(it.cant)+'" aria-label="Cantidad"><button class="x" data-arm="'+it.id+'" aria-label="Quitar">✕</button>'+
+        '<div class="meta"><span>'+uPlate(i)+' por plato · '+(isW(i.unidad)?fmt(i.cpu*1000)+'/kg':cpuTxt(i))+'</span><b class="num" id="ac-'+it.id+'" style="color:var(--ink)"></b></div></div>'});
+    h+='<button class="btn sec" data-aadd="'+k+'" style="min-height:40px;font-size:14px;border-radius:20px;margin-top:6px">+ '+(rows.length?'Otro':'Agregar')+'</button></div>'});
+  h+='<div id="a-res"></div><button class="btn ok w" id="a-conf" style="min-height:56px;font-size:17px;margin-top:12px">✓ Confirmar y descontar del inventario</button></div></details>';
+  return h}
+function armarUpd(){const dr=S.draft,c=calc(dr),ym=mesKey(),st={};SLOTS.forEach(([k])=>st[k]=0);
+  c.rows.forEach(r=>{const el=document.getElementById('ac-'+r.it.id);if(el)el.textContent=fmt(r.costo);st[slotOf(r.it)]+=r.costo});st.esp+=c.alino;
+  SLOTS.forEach(([k])=>{const el=document.getElementById('as-'+k);if(el)el.textContent=st[k]?fmt(st[k]):''});
+  const el=document.getElementById('a-res');if(!el)return;if(!(c.costo>0)){el.innerHTML='<p class="sm" style="margin-top:12px">Agrega lo que lleva el plato para calcular.</p>';return}
+  const alc=c.rows.length?Math.floor(Math.min(...c.rows.filter(r=>r.per>0).map(r=>rem(r.ins)/r.per))):0;
+  const col=g=>g/c.costo*100<70?'var(--bad)':g/c.costo*100<=100?'var(--ok)':'var(--bl)';
+  const fila=(n,det,v)=>{const g=v-c.costo;return '<tr><td><b>'+n+'</b><br><small class="sm">'+det+'</small></td><td class="n num" style="vertical-align:middle"><b style="color:'+col(g)+'">'+fmt(g)+'</b><br><small>'+pc(g/c.costo*100)+'</small></td></tr>'};
+  el.innerHTML='<div class="sum3" style="margin-top:14px;background:var(--or2);border-radius:14px;padding:10px 4px"><div><span>Costo del plato</span><b class="num" style="color:var(--or3)">'+fmt(c.costo)+'</b></div><div><span>Lote de '+c.n+'</span><b class="num">'+fmt(c.costo*c.n)+'</b></div><div><span>Alcanza para</span><b>'+(isFinite(alc)?alc:0)+'</b></div></div>'+
+    (c.alino?'<p class="sm" style="margin:6px 2px 0">Incluye aliño fijo de '+fmt(c.alino)+' por plato.</p>':'')+
+    '<table style="margin-top:8px"><tr><th>Cliente</th><th class="n">Ganas por plato</th></tr>'+
+    activos().map(m=>{const d=diasMes(m,ym),v=d?m.mensual/d:0;return fila(esc(m.nombre),fmt(m.mensual)+' ÷ '+d+' días = '+fmt(v)+' el plato',v)}).join('')+
+    fila('Ocasional','precio '+fmt(c.precio),c.precio)+'</table>';
+}
+
 /* ---------- MENÚ Y PEDIDOS ---------- */
 function waText(l){const q=Math.max(0,l.n-vendidos(l.id)),disp=S.menu.disponible&&q>0;
   return '🍽️ *ALMUERZO DE HOY* 🍽️\n📅 '+fLarga(l.fecha)+'\n\n🥘 *'+l.nombre+'*\n'+(S.menu.desc?S.menu.desc+'\n':'')+'\n💵 *'+fmt(l.precio)+'*\n'+(disp?'✅ Quedan '+q+' porciones\n🛵 Retiro o delivery\n📲 Haz tu pedido respondiendo este mensaje':'❌ *AGOTADO* por hoy. ¡Gracias!')+'\n\n😋 Comida casera, hecha con cariño'}
 function rMenu(){
   const l=S.lotes.find(x=>x.id===S.menu.loteId);
-  let h=calcHTML()+'<div class="ttl">Menú del día</div>';
+  let h=armarHTML()+'<div class="ttl">Menú del día</div>';
   if(!l)h+='<div class="card empty">Aún no hay producción confirmada.<br><br><button class="btn" data-go="lote">Ir a la calculadora</button></div>';
   else{const vend=vendidos(l.id),q=Math.max(0,l.n-vend),disp=S.menu.disponible&&q>0;
     h+='<div class="card">'+(S.lotes.length>1?'<label for="m-l">Producción</label><select id="m-l">'+S.lotes.slice(0,15).map(x=>'<option value="'+x.id+'"'+(x.id===l.id?' selected':'')+'>'+fCorta(x.fecha)+' · '+esc(x.nombre)+'</option>').join('')+'</select>':'')+
@@ -436,11 +469,18 @@ function rMenu(){
     h+='<div class="card pd e-'+esc(p.estado.replace(/ .*/,''))+'"><div class="ith"><b>'+esc(p.cliente)+'</b><span class="num" style="font-weight:800">'+p.cant+' × '+fmt(p.precio)+' = '+fmt(p.cant*p.precio)+'</span></div>'+
       '<p class="sm">'+(ui.pedF==='hoy'?'':fCorta(p.fecha)+' · ')+(p.tipo==='Delivery'?'🛵 Delivery'+(p.dir?': '+esc(p.dir):''):'🏠 Retiro')+'</p>'+(p.notas?'<p style="margin:4px 0;font-weight:700">📝 '+esc(p.notas)+'</p>':'')+
       '<div class="row" style="margin-top:8px"><button class="chip '+ec+'" data-est="'+p.id+'">'+esc(p.estado)+' ▸</button><button class="chip '+(p.pago==='Pagado'?'Pagado':p.pago==='Mensual'?'Listo':'pp')+'" data-pago="'+p.id+'">'+(p.pago==='Pagado'?'✓ Pagado':p.pago==='Mensual'?'Mensual':'Por pagar')+'</button><button class="chip" data-ped="'+p.id+'" style="margin-left:auto">Editar</button></div></div>'});
-  $('#v-menu').innerHTML=h;
+  $('#v-menu').innerHTML=h;armarUpd();
 }
-$('#v-menu').addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('k-')){calcUpd();return}const l=S.lotes.find(x=>x.id===S.menu.loteId);if(!l)return;if(e.target.id==='m-n')l.nombre=e.target.value;if(e.target.id==='m-d')S.menu.desc=e.target.value;save();const pre=$('#v-menu pre.wa');if(pre)pre.textContent=waText(l)});
-$('#v-menu').addEventListener('change',e=>{if(e.target.id==='k-p'){calcUpd();return}if(e.target.id==='m-l'){S.menu.loteId=e.target.value;save();rMenu()}});
+$('#v-menu').addEventListener('input',e=>{const t=e.target,dr=S.draft;
+  if(t.id==='a-nom'||t.id==='a-n'||t.id==='a-p'){dr[{'a-nom':'nombre','a-n':'n','a-p':'precio'}[t.id]]=t.value;save();armarUpd();return}
+  if(t.dataset.aq){const it=dr.items.find(x=>x.id===t.dataset.aq);if(it)it.cant=t.value;save();armarUpd();return}const l=S.lotes.find(x=>x.id===S.menu.loteId);if(!l)return;if(e.target.id==='m-n')l.nombre=e.target.value;if(e.target.id==='m-d')S.menu.desc=e.target.value;save();const pre=$('#v-menu pre.wa');if(pre)pre.textContent=waText(l)});
+$('#v-menu').addEventListener('change',e=>{if(e.target.dataset.ai){const it=S.draft.items.find(x=>x.id===e.target.dataset.ai),i=S.insumos.find(x=>x.id===e.target.value);if(it&&i){it.insumoId=i.id;it.cant=defCant(i,slotOf(it));save();const y=scrollY;rMenu();scrollTo(0,y)}return}if(e.target.id==='m-l'){S.menu.loteId=e.target.value;save();rMenu()}});
 $('#v-menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.aadd){const k=b.dataset.aadd,pri=k==='carb'?['carb']:[k],i=S.insumos.find(x=>pri.includes(x.cat))||S.insumos[0];if(!i){toast('Primero agrega productos al inventario');return}
+    S.draft.items.push({id:uid(),insumoId:i.id,cant:defCant(i,k),slot:k});save();const y=scrollY;rMenu();scrollTo(0,y);return}
+  if(b.dataset.arm){S.draft.items=S.draft.items.filter(x=>x.id!==b.dataset.arm);save();const y=scrollY;rMenu();scrollTo(0,y);return}
+  if(b.id==='a-conf'){const c=calc(S.draft);if(!c.rows.length){toast('Agrega lo que lleva el plato');return}
+    ask('Confirmar producción','Vas a cocinar <b>'+c.n+' almuerzos</b> de <b>'+esc(S.draft.nombre||'Almuerzo del día')+'</b> a '+fmt(c.costo)+' cada uno. Se descuenta del inventario un gasto de <b>'+fmt(c.costo*c.n)+'</b>.','Sí, confirmar',()=>{confirmar(false)},'ok');return}
   if(b.id==='k-save'){const c=calcSt(),kg=+c.kg||0,pr=+c.precio||0;if(!(kg>0&&pr>0)){toast('Pon los kilos y lo que pagaste');return}
     let i=c.prot?S.insumos.find(x=>x.id===c.prot):null;
     if(!i){const n=(c.nombre||'').trim();if(!n){toast('Escribe el nombre de la proteína');return}i={id:uid(),nombre:n,cat:'prot',unidad:'kg',comprado:0,usado:0,cpu:0};S.insumos.push(i);c.prot=i.id}
@@ -535,7 +575,7 @@ function fMensual(id){const m=id?S.mensuales.find(x=>x.id===id):{nombre:'',tel:'
 }
 
 /* ---------- PLAN DEL MES (mensuales) ---------- */
-function costoSugerido(){const c=S.calc;if(c&&+c.precio>0&&+c.kg>0){const r=calcRes();return {v:Math.round(r.tot),src:'de la calculadora de porción'}}
+function costoSugerido(){{const c=calc(S.draft);if(c.costo>0)return {v:Math.round(c.costo),src:'del almuerzo armado ('+(S.draft.nombre||'sin nombre')+')'}}const c=S.calc;if(c&&+c.precio>0&&+c.kg>0){const r=calcRes();return {v:Math.round(r.tot),src:'de la calculadora de porción'}}
   const l=S.lotes[0];if(l)return {v:Math.round(l.costoPlato),src:'del último plato ('+l.nombre+')'};return {v:1500,src:'estimado'}}
 function planSt(){if(!S.plan)S.plan={costo:'',otros:0};return S.plan}
 function planCalc(){const ym=mesKey(),A=activos(),pl=planSt(),cs=costoSugerido(),costo=+pl.costo>0?+pl.costo:cs.v,otros=+pl.otros||0;
