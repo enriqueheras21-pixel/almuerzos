@@ -214,7 +214,8 @@ const mesNombre=ym=>{const [y,m]=ym.split('-').map(Number);const t=new Date(y,m-
 function diasMes(m,ym){const [y,mo]=ym.split('-').map(Number);let n=0;const d=new Date(y,mo-1,1);while(d.getMonth()===mo-1){if(m.dias.includes(d.getDay()))n++;d.setDate(d.getDate()+1)}return n}
 const montoMes=(m,ym)=>m.mensual||0;
 const porDia=(m,ym)=>{const n=diasMes(m,ym||mesKey());return n?Math.round((m.mensual||0)/n):0};
-const pagadoMes=(m,ym)=>S.pagosMes.filter(x=>x.mid===m.id&&x.mes===ym).reduce((a,x)=>a+x.monto,0);
+const pagoDe=(m,ym)=>S.pagosMes.find(x=>x.mid===m.id&&x.mes===ym);
+const pagadoMes=(m,ym)=>pagoDe(m,ym)?(m.mensual||0):0;
 const activos=()=>S.mensuales.filter(m=>m.activo);
 const comenHoy=()=>activos().filter(m=>m.dias.includes(new Date().getDay()));
 function migrar(){if(!S.mensuales)S.mensuales=['Neiryta','Carlos','Mariangela'].map(n=>({id:uid(),nombre:n,tel:'',dir:'',dias:[1,2,3,4,5],activo:true}));S.mensuales.forEach(m=>{if(m.mensual==null)m.mensual=(m.precioDia||6000)*diasMes(m,mesKey())});if(!S.pagosMes)S.pagosMes=[];if(!S.limpio1){const dem=['Sra. Carmen','Don Luis (taller)','Paola','Jorge (vecino)'],ids=S.clientes.filter(c=>dem.includes(c.nombre)).map(c=>c.id);S.clientes=S.clientes.filter(c=>!ids.includes(c.id));S.pedidos=S.pedidos.filter(p=>!ids.includes(p.clienteId));S.abonos=S.abonos.filter(a=>!ids.includes(a.clienteId));S.limpio1=true}}
@@ -479,13 +480,12 @@ function rCli(){
   const tot=S.clientes.reduce((a,c)=>a+Math.max(0,saldo(c.id)),0);
   const ym=mesKey();
   let h='<div class="ith" style="margin:2px 2px 8px"><span class="ttl" style="margin:0">Clientes mensuales</span><span class="sm">'+mesNombre(ym)+'</span></div>'+planHTML();
-  S.mensuales.forEach(m=>{const tot=montoMes(m,ym),pag=pagadoMes(m,ym),deb=tot-pag,nd=diasMes(m,ym);
-    h+='<details class="cat" data-mid="'+m.id+'"><summary><span style="margin-left:0;flex:1;font-weight:900;color:'+(m.activo?'var(--ink)':'var(--mut)')+'">'+esc(m.nombre)+(m.activo?'':' (pausado)')+'<br><small class="sm" style="font-weight:600">'+fmt(m.mensual)+' al mes · '+diasTxt(m.dias)+'</small></span><span class="num" style="font-weight:900;color:'+(deb>0?'var(--bad)':'var(--ok)')+'">'+(deb>0?'Debe '+fmt(deb):'✓ Pagado')+'</span></summary><div class="body">'+
+  S.mensuales.forEach(m=>{const tot=montoMes(m,ym),pg=pagoDe(m,ym);
+    h+='<details class="cat" data-mid="'+m.id+'"><summary><span style="margin-left:0;flex:1;font-weight:900;color:'+(m.activo?'var(--ink)':'var(--mut)')+'">'+esc(m.nombre)+(m.activo?'':' (pausado)')+'<br><small class="sm" style="font-weight:600">'+fmt(m.mensual)+' al mes · '+diasTxt(m.dias)+'</small></span><span class="num" style="font-weight:900;color:'+(pg?'var(--ok)':'var(--bad)')+'">'+(pg?'✓ Pagado':'Por cobrar')+'</span></summary><div class="body">'+
       (m.tel?'<p class="sm">📞 '+esc(m.tel)+'</p>':'')+(m.dir?'<p class="sm">📍 '+esc(m.dir)+'</p>':'')+
       '<label for="mm-'+m.id+'" style="margin-top:0">Cobro mensual ($)</label><input id="mm-'+m.id+'" data-mm="'+m.id+'" type="number" inputmode="numeric" step="1000" min="0" value="'+(m.mensual||0)+'">'+
-      '<p class="sm" style="margin-top:8px">'+mesNombre(ym)+': cobro <b class="num" style="color:var(--ink)">'+fmt(tot)+'</b> · pagado '+fmt(pag)+'</p>'+
-      (S.pagosMes.filter(x=>x.mid===m.id).length?'<p class="sm" style="margin-bottom:4px"><b>Pagos</b> (toca uno para borrarlo):</p><div class="row" style="gap:6px">'+S.pagosMes.filter(x=>x.mid===m.id).slice(-6).reverse().map(x=>'<button class="chip" data-pdel="'+x.id+'">'+fCorta(x.fecha)+' · '+fmt(x.monto)+' ✕</button>').join('')+'</div>':'')+
-      '<div class="row" style="margin-top:8px">'+(deb>0?'<button class="btn ok" data-mp="'+m.id+'">Registrar pago</button>':'')+'<button class="btn ghost" data-me="'+m.id+'">Editar</button></div></div></details>'});
+      (pg?'<p class="sm" style="margin-top:8px">'+mesNombre(ym)+' pagado el '+fCorta(pg.fecha)+'.</p>':'')+
+      '<div class="row" style="margin-top:8px">'+(pg?'<button class="btn ghost" data-mp="'+m.id+'">Quitar pago de '+mesNombre(ym)+'</button>':'<button class="btn ok" data-mp="'+m.id+'">✓ Pagó '+mesNombre(ym)+'</button>')+'<button class="btn ghost" data-me="'+m.id+'" style="flex:none">Editar</button></div></div></details>'});
   h+='<button class="btn sec w" data-me="" style="margin-bottom:16px;min-height:46px">+ Agregar cliente mensual</button>';
   h+='<div class="ttl">Clientes ocasionales y fiados</div><div class="card"><div class="ith"><span class="sm">Total por cobrar</span><b class="num" style="font-size:24px;color:'+(tot>0?'var(--bad)':'var(--ok)')+'">'+fmt(tot)+'</b></div></div>'+
     '<div class="row" style="margin-bottom:12px"><input id="c-q" placeholder="Buscar cliente" value="'+esc(ui.q)+'" style="flex:1"><button class="btn" id="c-new">+ Ocasional</button></div>';
@@ -503,9 +503,9 @@ $('#v-cli').addEventListener('input',e=>{if(e.target.id==='pl-c'||e.target.id===
 $('#v-cli').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.pdel){const x=S.pagosMes.find(y=>y.id===b.dataset.pdel),m=S.mensuales.find(y=>y.id===x.mid);ask('Borrar pago','¿Borrar el pago de <b>'+fmt(x.monto)+'</b> del '+fCorta(x.fecha)+' de '+esc(m?m.nombre:'')+'?','Sí, borrar',()=>{S.pagosMes=S.pagosMes.filter(y=>y!==x);save();rCli();toast('Pago borrado')});return}
   if(b.dataset.me!==undefined){fMensual(b.dataset.me);return}
-  if(b.dataset.mp){const m=S.mensuales.find(x=>x.id===b.dataset.mp),ym=mesKey(),deb=montoMes(m,ym)-pagadoMes(m,ym);
-    sheet('Pago de '+m.nombre,'<p>'+mesNombre(ym)+': debe <b class="num">'+fmt(deb)+'</b>.</p><label for="mpm">Monto pagado ($)</label><input id="mpm" type="number" inputmode="numeric" min="1" step="1" value="'+deb+'">',
-      [{label:'Registrar pago',cls:'ok',fn:()=>{const v=Math.round(+val('mpm'));if(!(v>0))return false;S.pagosMes.push({id:uid(),mid:m.id,mes:ym,monto:v,fecha:hoy()});save();rCli();toast(v>=deb?'¡'+m.nombre+' quedó al día!':'Pago registrado')}}])}
+  if(b.dataset.mp){const m=S.mensuales.find(x=>x.id===b.dataset.mp),ym=mesKey(),pg=pagoDe(m,ym);
+    if(pg){ask('Quitar pago','¿Marcar a <b>'+esc(m.nombre)+'</b> como que no ha pagado '+mesNombre(ym)+'?','Sí, quitar',()=>{S.pagosMes=S.pagosMes.filter(x=>!(x.mid===m.id&&x.mes===ym));save();rCli()})}
+    else{S.pagosMes.push({id:uid(),mid:m.id,mes:ym,monto:m.mensual||0,fecha:hoy()});save();rCli();toast(m.nombre+' pagó '+mesNombre(ym)+' ✓')}return}
   if(b.id==='c-new'||b.dataset.ce){const c=b.dataset.ce?S.clientes.find(x=>x.id===b.dataset.ce):null;
     sheet(c?'Editar cliente':'Nuevo cliente','<label for="cn">Nombre</label><input id="cn" value="'+esc(c?c.nombre:'')+'"><label for="ct">Teléfono</label><input id="ct" type="tel" inputmode="tel" value="'+esc(c?c.tel:'')+'">',
       (c?[{label:'Eliminar',cls:'ghost',fn:()=>{ask('Eliminar cliente','¿Eliminar a <b>'+esc(c.nombre)+'</b> con sus pedidos y abonos?','Sí, eliminar',()=>{S.clientes=S.clientes.filter(x=>x!==c);S.pedidos=S.pedidos.filter(p=>p.clienteId!==c.id);S.abonos=S.abonos.filter(a=>a.clienteId!==c.id);save();render();toast('Cliente eliminado')});return false}}]:[]).concat([{label:'Guardar',fn:()=>{const n=val('cn').trim();if(!n)return false;if(c){c.nombre=n;c.tel=val('ct').trim();S.pedidos.forEach(p=>{if(p.clienteId===c.id)p.cliente=n})}else cliente(n,val('ct').trim());save();rCli()}}]))}
@@ -538,7 +538,7 @@ function costoSugerido(){const c=S.calc;if(c&&+c.precio>0&&+c.kg>0){const r=calc
 function planSt(){if(!S.plan)S.plan={costo:'',otros:0};return S.plan}
 function planCalc(){const ym=mesKey(),A=activos(),pl=planSt(),cs=costoSugerido(),costo=+pl.costo>0?+pl.costo:cs.v,otros=+pl.otros||0;
   const ing=A.reduce((a,m)=>a+(m.mensual||0),0),alm=A.reduce((a,m)=>a+diasMes(m,ym),0),insumos=costo*alm,inv=insumos+otros,gan=ing-inv;
-  const cob=A.reduce((a,m)=>a+Math.min(m.mensual||0,pagadoMes(m,ym)),0),g=+(S.calc&&S.calc.g)||150;
+  const cob=A.reduce((a,m)=>a+pagadoMes(m,ym),0),g=+(S.calc&&S.calc.g)||150;
   return {ym,A,cs,costo,otros,ing,alm,insumos,inv,gan,pcCosto:inv?gan/inv*100:0,pcVenta:ing?gan/ing*100:0,cob,kgProt:alm*g/1000,g,sem:A.length?costo*A.length*5:0}}
 function planHTML(){const r=planCalc(),pl=planSt();if(!r.A.length)return '';
   const cls=r.pcCosto<70?'r':r.pcCosto<=100?'v':'a';
@@ -565,7 +565,7 @@ function inPer(f){const t=hoy();if(ui.per==='hoy')return f===t;if(ui.per==='mes'
 function rRes(){
   const P=S.pedidos.filter(p=>inPer(p.fecha)),Lo=S.lotes.filter(l=>inPer(l.fecha)),Co=S.compras.filter(c=>inPer(c.fecha));
   const I=P.reduce((a,p)=>a+p.cant*p.precio,0),G=Lo.reduce((a,l)=>a+l.costoTotal,0),N=I-G;
-  const cob=P.filter(p=>p.pago==='Pagado').reduce((a,p)=>a+p.cant*p.precio,0),men=P.filter(p=>p.pago==='Mensual').reduce((a,p)=>a+p.cant*p.precio,0),fia=I-cob-men,pm=(S.pagosMes||[]).filter(x=>inPer(x.fecha)).reduce((a,x)=>a+x.monto,0);
+  const cob=P.filter(p=>p.pago==='Pagado').reduce((a,p)=>a+p.cant*p.precio,0),men=P.filter(p=>p.pago==='Mensual').reduce((a,p)=>a+p.cant*p.precio,0),fia=I-cob-men,pm=(S.pagosMes||[]).filter(x=>inPer(x.fecha)).reduce((a,x)=>{const m=S.mensuales.find(y=>y.id===x.mid);return a+(m?m.mensual||0:x.monto)},0);
   const inv=S.insumos.reduce((a,i)=>a+rem(i)*i.cpu,0),comp=Co.reduce((a,c)=>a+c.monto,0),platos=P.reduce((a,p)=>a+p.cant,0),prod=Lo.reduce((a,l)=>a+l.n,0);
   const mx=Math.max(I,G,1);
   let h='<div class="ttl">Resumen financiero</div><div class="seg" id="per" style="margin-bottom:12px">'+[['hoy','Hoy'],['sem','Semana'],['mes','Mes']].map(([k,t])=>'<button data-p="'+k+'" class="'+(ui.per===k?'on':'')+'">'+t+'</button>').join('')+'</div>';
