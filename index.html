@@ -354,7 +354,7 @@ function rCalc(){
     const lista=(mh.length?mh:ma);
     h+='<div class="card"><div class="ith"><b>Clientes mensuales</b><span class="sm">'+(mh.length?'hoy comen '+mh.length:'hoy no les toca')+'</span></div>'+
       (c.costo>0?lista.map(m=>{const pd=porDia(m),g=pd-c.costo,pc2=c.costo?g/c.costo*100:0,col=pc2<70?'var(--bad)':pc2<=100?'var(--ok)':'var(--bl)';
-        return '<div class="ith" style="padding:7px 0;border-top:1px solid var(--line)"><span style="flex:1;min-width:0"><b style="font-size:15px">'+esc(m.nombre)+'</b><br><small class="sm">Vale ≈ '+fmt(pd)+'/día · costo '+fmt(c.costo)+'</small></span><span class="num" style="text-align:right;font-weight:900;flex:none;color:'+col+'">+'+fmt(g)+'<br><small>'+pc(pc2)+'</small></span></div>'}).join('')+
+        return '<div class="ith" style="padding:7px 0;border-top:1px solid var(--line)"><span style="flex:1;min-width:0"><b style="font-size:15px">'+esc(m.nombre)+'</b><br><small class="sm">Cobro '+fmt(m.mensual)+'/mes · plato '+fmt(c.costo)+'</small></span><span class="num" style="text-align:right;font-weight:900;flex:none;color:'+col+'">+'+fmt(g)+'<br><small>'+pc(pc2)+'</small></span></div>'}).join('')+
         '<p class="sm" style="margin:6px 0 0">Con este plato, en '+mesNombre(mesKey())+' los mensuales te dejarían <b class="num" style="color:var(--ink)">'+fmt(lista.reduce((a,m)=>a+(m.mensual||0)-c.costo*diasMes(m,mesKey()),0))+'</b> de ganancia.</p>'
       :'<p class="sm">Agrega ingredientes para ver cuánto ganas con cada uno.</p>')+
       (mh.length&&(+S.draft.n||0)<mh.length?'<p style="margin:8px 0 0;color:var(--bad);font-weight:800">⚠ El lote tiene menos almuerzos ('+(+S.draft.n||0)+') que mensuales de hoy ('+mh.length+').</p>':'')+'</div>';
@@ -480,10 +480,11 @@ function rCli(){
   const ym=mesKey();
   let h='<div class="ith" style="margin:2px 2px 8px"><span class="ttl" style="margin:0">Clientes mensuales</span><span class="sm">'+mesNombre(ym)+'</span></div>'+planHTML();
   S.mensuales.forEach(m=>{const tot=montoMes(m,ym),pag=pagadoMes(m,ym),deb=tot-pag,nd=diasMes(m,ym);
-    h+='<details class="cat"><summary><span style="margin-left:0;flex:1;font-weight:900;color:'+(m.activo?'var(--ink)':'var(--mut)')+'">'+esc(m.nombre)+(m.activo?'':' (pausado)')+'<br><small class="sm" style="font-weight:600">'+fmt(m.mensual)+'/mes · '+diasTxt(m.dias)+'</small></span><span class="num" style="font-weight:900;color:'+(deb>0?'var(--bad)':'var(--ok)')+'">'+(deb>0?'Debe '+fmt(deb):'✓ Pagado')+'</span></summary><div class="body">'+
+    h+='<details class="cat" data-mid="'+m.id+'"><summary><span style="margin-left:0;flex:1;font-weight:900;color:'+(m.activo?'var(--ink)':'var(--mut)')+'">'+esc(m.nombre)+(m.activo?'':' (pausado)')+'<br><small class="sm" style="font-weight:600">'+fmt(m.mensual)+' al mes · '+diasTxt(m.dias)+'</small></span><span class="num" style="font-weight:900;color:'+(deb>0?'var(--bad)':'var(--ok)')+'">'+(deb>0?'Debe '+fmt(deb):'✓ Pagado')+'</span></summary><div class="body">'+
       (m.tel?'<p class="sm">📞 '+esc(m.tel)+'</p>':'')+(m.dir?'<p class="sm">📍 '+esc(m.dir)+'</p>':'')+
-      '<p class="sm">'+mesNombre(ym)+': pago fijo <b class="num" style="color:var(--ink)">'+fmt(tot)+'</b> por '+nd+' almuerzos (≈ '+fmt(porDia(m,ym))+' c/u) · pagado '+fmt(pag)+'</p>'+
-      (S.pagosMes.filter(x=>x.mid===m.id).length?'<p class="sm"><b>Pagos:</b> '+S.pagosMes.filter(x=>x.mid===m.id).slice(-6).reverse().map(x=>fCorta(x.fecha)+' '+fmt(x.monto)+' ('+mesNombre(x.mes).slice(0,3)+')').join(' · ')+'</p>':'')+
+      '<label for="mm-'+m.id+'" style="margin-top:0">Cobro mensual ($)</label><input id="mm-'+m.id+'" data-mm="'+m.id+'" type="number" inputmode="numeric" step="1000" min="0" value="'+(m.mensual||0)+'">'+
+      '<p class="sm" style="margin-top:8px">'+mesNombre(ym)+': cobro <b class="num" style="color:var(--ink)">'+fmt(tot)+'</b> · pagado '+fmt(pag)+'</p>'+
+      (S.pagosMes.filter(x=>x.mid===m.id).length?'<p class="sm" style="margin-bottom:4px"><b>Pagos</b> (toca uno para borrarlo):</p><div class="row" style="gap:6px">'+S.pagosMes.filter(x=>x.mid===m.id).slice(-6).reverse().map(x=>'<button class="chip" data-pdel="'+x.id+'">'+fCorta(x.fecha)+' · '+fmt(x.monto)+' ✕</button>').join('')+'</div>':'')+
       '<div class="row" style="margin-top:8px">'+(deb>0?'<button class="btn ok" data-mp="'+m.id+'">Registrar pago</button>':'')+'<button class="btn ghost" data-me="'+m.id+'">Editar</button></div></div></details>'});
   h+='<button class="btn sec w" data-me="" style="margin-bottom:16px;min-height:46px">+ Agregar cliente mensual</button>';
   h+='<div class="ttl">Clientes ocasionales y fiados</div><div class="card"><div class="ith"><span class="sm">Total por cobrar</span><b class="num" style="font-size:24px;color:'+(tot>0?'var(--bad)':'var(--ok)')+'">'+fmt(tot)+'</b></div></div>'+
@@ -497,8 +498,10 @@ function rCli(){
       '<div class="row" style="margin-top:10px">'+(s>0?'<button class="btn sec" data-ab="'+c.id+'">Registrar abono</button><button class="btn ok" data-tot="'+c.id+'">Pago total</button>':'')+'<button class="btn ghost" data-ce="'+c.id+'">Editar</button></div></div></details>'});
   $('#v-cli').innerHTML=h;
 }
+$('#v-cli').addEventListener('change',e=>{const id=e.target.dataset&&e.target.dataset.mm;if(!id)return;const m=S.mensuales.find(x=>x.id===id);m.mensual=Math.max(0,Math.round(+e.target.value)||0);save();const op=[...document.querySelectorAll('#v-cli details[open]')].map(d=>d.dataset.mid);rCli();op.forEach(x=>{const d=document.querySelector('#v-cli details[data-mid="'+x+'"]');if(d)d.open=true});toast('Cobro mensual de '+m.nombre+': '+fmt(m.mensual))});
 $('#v-cli').addEventListener('input',e=>{if(e.target.id==='pl-c'||e.target.id==='pl-o'){const pl=planSt();pl.costo=val('pl-c');pl.otros=val('pl-o');save();clearTimeout(ui.plt);ui.plt=setTimeout(()=>{const id=e.target.id,pos=e.target.selectionStart;rCli();const i=document.getElementById(id);if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(x){}}},500);return}if(e.target.id==='c-q'){ui.q=e.target.value;const pos=e.target.selectionStart;rCli();const i=$('#c-q');i.focus();i.setSelectionRange(pos,pos)}});
 $('#v-cli').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.pdel){const x=S.pagosMes.find(y=>y.id===b.dataset.pdel),m=S.mensuales.find(y=>y.id===x.mid);ask('Borrar pago','¿Borrar el pago de <b>'+fmt(x.monto)+'</b> del '+fCorta(x.fecha)+' de '+esc(m?m.nombre:'')+'?','Sí, borrar',()=>{S.pagosMes=S.pagosMes.filter(y=>y!==x);save();rCli();toast('Pago borrado')});return}
   if(b.dataset.me!==undefined){fMensual(b.dataset.me);return}
   if(b.dataset.mp){const m=S.mensuales.find(x=>x.id===b.dataset.mp),ym=mesKey(),deb=montoMes(m,ym)-pagadoMes(m,ym);
     sheet('Pago de '+m.nombre,'<p>'+mesNombre(ym)+': debe <b class="num">'+fmt(deb)+'</b>.</p><label for="mpm">Monto pagado ($)</label><input id="mpm" type="number" inputmode="numeric" min="1" step="1" value="'+deb+'">',
@@ -515,7 +518,7 @@ $('#v-cli').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 
 function fMensual(id){const m=id?S.mensuales.find(x=>x.id===id):{nombre:'',tel:'',dir:'',mensual:6000*diasMes({dias:[1,2,3,4,5]},mesKey()),dias:[1,2,3,4,5],activo:true};
   sheet(id?'Editar cliente mensual':'Nuevo cliente mensual','<label for="mn">Nombre</label><input id="mn" value="'+esc(m.nombre)+'">'+
-    '<div class="g2"><div><label for="mpd">Pago mensual ($)</label><input id="mpd" type="number" inputmode="numeric" min="0" step="1000" value="'+(m.mensual||0)+'"></div><div><label for="mt">Teléfono</label><input id="mt" type="tel" value="'+esc(m.tel)+'"></div></div>'+
+    '<div class="g2"><div><label for="mpd">Cobro mensual ($)</label><input id="mpd" type="number" inputmode="numeric" min="0" step="1000" value="'+(m.mensual||0)+'"></div><div><label for="mt">Teléfono</label><input id="mt" type="tel" value="'+esc(m.tel)+'"></div></div>'+
     '<label for="md">Dirección (si es delivery)</label><input id="md" value="'+esc(m.dir)+'">'+
     '<label>Días que almuerza</label><div class="seg" id="mdias" style="flex-wrap:wrap">'+[1,2,3,4,5,6,0].map(d=>'<button type="button" data-d="'+d+'" class="'+(m.dias.includes(d)?'on':'')+'">'+DIAS[d]+'</button>').join('')+'</div>'+
     '<label style="display:flex;gap:10px;align-items:center;margin-top:12px"><input id="ma" type="checkbox" style="width:24px;min-height:24px"'+(m.activo?' checked':'')+'> Activo (desmarca si está de vacaciones)</label>'+
@@ -525,7 +528,7 @@ function fMensual(id){const m=id?S.mensuales.find(x=>x.id===id):{nombre:'',tel:'
       const dias=[...document.querySelectorAll('#mdias .on')].map(b=>+b.dataset.d);if(!dias.length){toast('Elige al menos un día');return false}
       const o={nombre:n,mensual:Math.round(+val('mpd'))||0,tel:val('mt').trim(),dir:val('md').trim(),dias,activo:$('#ma').checked};
       if(id)Object.assign(m,o);else S.mensuales.push(Object.assign({id:uid()},o));save();render();toast('Cliente mensual guardado')}}]));
-  const prev=()=>{const dias=[...document.querySelectorAll('#mdias .on')].map(b=>+b.dataset.d),pd=+val('mpd')||0,nd=diasMes({dias},mesKey());$('#mprev').textContent=mesNombre(mesKey())+': '+nd+' almuerzos → cada almuerzo vale ≈ '+fmt(nd?pd/nd:0)};
+  const prev=()=>{const dias=[...document.querySelectorAll('#mdias .on')].map(b=>+b.dataset.d),pd=+val('mpd')||0,nd=diasMes({dias},mesKey());$('#mprev').textContent=''};
   $('#shb').onclick=e=>{const b=e.target.closest('#mdias button');if(!b)return;b.classList.toggle('on');prev()};$('#shb').oninput=prev;prev();
 }
 
