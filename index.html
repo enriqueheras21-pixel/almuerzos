@@ -287,11 +287,11 @@ function fCompra(id){
     (pre?'':'<label for="f-i" style="margin-top:0">¿Qué compraste?</label><select id="f-i"><option value="">— Elige el producto —</option>'+opts+'</select>')+
     '<div id="f-info" class="sm" style="margin:6px 2px"></div>'+
     '<div class="g2"><div><label for="f-q" id="f-ql">Cantidad</label><input id="f-q" type="number" inputmode="decimal" step="any" min="0" placeholder="Ej: 10"></div><div><label for="f-$">Costo total ($)</label><input id="f-$" type="number" inputmode="numeric" min="0" step="100" placeholder="Ej: 45000"></div></div>'+
-    '<div id="pv"></div><div id="f-hist"></div>',
-    [].concat(pre?[{label:'Editar datos',cls:'ghost',fn:()=>{fInsumo(pre.id);return false}}]:[]).concat([{label:'Guardar compra',cls:'ok',fn:()=>{
-      const e=S.insumos.find(x=>x.id===(pre?pre.id:val('f-i')));if(!e){toast('Elige el producto');return false}
+    '<div id="pv"></div><div id="f-hist"></div>'+(pre?'':(()=>{const H=S.compras.filter(x=>x.fecha===hoy());return H.length?'<p class="sm" style="margin:12px 2px 0">Compras de hoy: '+H.length+' · <b class="num" style="color:var(--ink)">'+fmt(H.reduce((a,x)=>a+x.monto,0))+'</b></p>':''})()),
+    [].concat(pre?[{label:'Editar datos',cls:'ghost',fn:()=>{fInsumo(pre.id);return false}}]:[{label:'Guardar y otra',cls:'sec',fn:()=>{if(guardar()){render();fCompra(null)}return false}}]).concat([{label:'Guardar compra',cls:'ok',fn:()=>{if(!guardar())return false;render()}}]));
+  function guardar(){const e=S.insumos.find(x=>x.id===(pre?pre.id:val('f-i')));if(!e){toast('Elige el producto');return false}
       const q=toBase(e.unidad,+val('f-q')),c=+val('f-$');if(!(q>0)||!(c>0)){toast('Pon la cantidad y el costo');return false}
-      const r=rem(e);e.cpu=(r*e.cpu+c)/(r+q);e.comprado+=q;S.compras.push({id:uid(),fecha:hoy(),insumoId:e.id,nombre:e.nombre,monto:c,cant:q});save();render();toast('Compra guardada: '+qty(e,q)+' de '+e.nombre+' por '+fmt(c))}}]));
+      const r=rem(e);e.cpu=(r*e.cpu+c)/(r+q);e.comprado+=q;S.compras.push({id:uid(),fecha:hoy(),insumoId:e.id,nombre:e.nombre,monto:c,cant:q});save();toast('✓ '+qty(e,q)+' de '+e.nombre+' por '+fmt(c));return true}
   const cur=()=>pre||S.insumos.find(x=>x.id===val('f-i'));
   const upd=()=>{const e=cur(),pv=$('#pv'),inf=$('#f-info'),h=$('#f-hist');
     if(!e){inf.textContent='';pv.innerHTML='';h.innerHTML='';$('#f-ql').textContent='Cantidad';return}
