@@ -339,7 +339,7 @@ function rCalc(){
     const lista=(mh.length?mh:ma);
     h+='<div class="card"><div class="ith"><b>Clientes mensuales</b><span class="sm">'+(mh.length?'hoy comen '+mh.length:'hoy no les toca')+'</span></div>'+
       (c.costo>0?lista.map(m=>{const pd=porDia(m),g=pd-c.costo,pc2=c.costo?g/c.costo*100:0,col=pc2<70?'var(--bad)':pc2<=100?'var(--ok)':'var(--bl)';
-        return '<div class="ith" style="padding:7px 0;border-top:1px solid var(--line)"><span><b style="font-size:15px">'+esc(m.nombre)+'</b><br><small class="sm">Paga '+fmt(m.mensual)+'/mes ≈ '+fmt(pd)+'/día · costo '+fmt(c.costo)+'</small></span><span class="num" style="text-align:right;font-weight:900;color:'+col+'">Gana '+fmt(g)+'<br><small>'+pc(pc2)+'</small></span></div>'}).join('')+
+        return '<div class="ith" style="padding:7px 0;border-top:1px solid var(--line)"><span style="flex:1;min-width:0"><b style="font-size:15px">'+esc(m.nombre)+'</b><br><small class="sm">Vale ≈ '+fmt(pd)+'/día · costo '+fmt(c.costo)+'</small></span><span class="num" style="text-align:right;font-weight:900;flex:none;color:'+col+'">+'+fmt(g)+'<br><small>'+pc(pc2)+'</small></span></div>'}).join('')+
         '<p class="sm" style="margin:6px 0 0">Con este plato, en '+mesNombre(mesKey())+' los mensuales te dejarían <b class="num" style="color:var(--ink)">'+fmt(lista.reduce((a,m)=>a+(m.mensual||0)-c.costo*diasMes(m,mesKey()),0))+'</b> de ganancia.</p>'
       :'<p class="sm">Agrega ingredientes para ver cuánto ganas con cada uno.</p>')+
       (mh.length&&(+S.draft.n||0)<mh.length?'<p style="margin:8px 0 0;color:var(--bad);font-weight:800">⚠ El lote tiene menos almuerzos ('+(+S.draft.n||0)+') que mensuales de hoy ('+mh.length+').</p>':'')+'</div>';
