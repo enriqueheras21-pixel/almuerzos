@@ -79,6 +79,7 @@ textarea{min-height:64px;resize:vertical}
   <section id="v-menu" hidden></section>
   <section id="v-cli" hidden></section>
   <section id="v-res" hidden></section>
+  <section id="v-compras" hidden></section>
 </main>
 
 <style>
@@ -111,7 +112,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 4px;b
 
 <style>
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
-nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;font-size:11.5px;font-weight:800;color:var(--mut);border-radius:12px;padding:4px 2px}
+nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;font-size:11px;font-weight:800;color:var(--mut);border-radius:12px;padding:4px 2px}
 nav button svg{width:26px;height:26px}nav button.on{color:var(--or3);background:var(--or2)}
 #ov{position:fixed;inset:0;z-index:20;background:rgba(30,20,10,.45);display:flex;align-items:flex-end;justify-content:center}#ov[hidden]{display:none}
 .sh{background:#fff;width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
@@ -121,6 +122,7 @@ nav button svg{width:26px;height:26px}nav button.on{color:var(--or3);background:
 </style>
 <nav id="nav">
   <button data-v="inv" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>Inventario</button>
+  <button data-v="compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2.5l2.2 11h10.8l2-8H6.6"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>Compras</button>
   <button data-v="lote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8 6.5h8M8 11h2M12 11h1M15 11h1M8 14.5h2M12 14.5h1M15 14.5h1M8 18h2M12 18h1M15 18h1"/></svg>Escandallo</button>
   <button data-v="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 14h18a9 9 0 0 1-18 0z"/><path d="M8 10c0-2 2-2 2-4M13 10c0-2 2-2 2-4"/></svg>Menú y pedidos</button>
   <button data-v="cli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg>Clientes</button>
@@ -163,7 +165,7 @@ const ui={v:'inv',open:{},per:'hoy',pedF:'hoy',q:'',iq:''};
 try{ui.open=JSON.parse(localStorage.getItem('alm_open'))||{}}catch(e){}
 {const ks=Object.keys(ui.open).filter(k=>ui.open[k]);ks.slice(1).forEach(k=>ui.open[k]=false)}
 const saveOpen=()=>{try{localStorage.setItem('alm_open',JSON.stringify(ui.open))}catch(e){}};
-try{const h=location.hash.slice(1);if(['inv','lote','menu','cli','res'].includes(h))ui.v=h}catch(e){}
+try{const h=location.hash.slice(1);if(['inv','compras','lote','menu','cli','res'].includes(h))ui.v=h}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('No se pudo guardar en este teléfono')}}
 function newDraft(){return {nombre:'',n:5,precio:4500,modo:'plato',alTipo:'none',alVal:0,items:[]}}
 
@@ -602,6 +604,65 @@ function planHTML(){const r=planCalc(),pl=planSt();if(!r.A.length)return '';
     '<p class="sm" style="margin:2px">Cobrado <b class="num" style="color:var(--ok)">'+fmt(r.cob)+'</b> · falta <b class="num" style="color:'+(r.ing-r.cob>0?'var(--bad)':'var(--ok)')+'">'+fmt(r.ing-r.cob)+'</b></p></div>';
 }
 
+/* ---------- LISTA DE COMPRAS DEL MES ---------- */
+const LCATS=[['prot','🍗 Proteínas'],['carb','🍚 Arroz, fideos, papas y legumbres'],['verd','🥗 Verduras y ensaladas'],['esp','🧂 Aceite, aliños y aderezos'],['beb','🥤 Bebida y postre'],['otros','🥡 Envases, gas y otros']];
+const LUN={kg:['g','kg',1000],L:['ml','L',1000],un:['un','un',1],sobre:['sobre','sobres',1],atado:['atado','atados',1]};
+function listaBase(){const I=(n,cat,u,por,veces,precio,nota)=>({id:uid(),n,cat,u,por,veces,precio,nota:nota||'',ok:false});const F=(n,cat,u,mes,precio)=>({id:uid(),n,cat,u,fijo:mes,precio,ok:false});
+  return [I('Pechuga de pollo','prot','kg',150,1,5500),I('Trutro / muslo de pollo','prot','kg',220,1,3500,'con hueso'),I('Carne para mechar o guisar','prot','kg',150,1,9500),I('Carne molida','prot','kg',130,1,7500),I('Pescado (merluza o reineta)','prot','kg',150,0.5,6500),I('Huevos','prot','un',1,0.5,200),
+    I('Arroz','carb','kg',80,2,1400,'crudo'),I('Fideos','carb','kg',90,1,1300,'crudos'),I('Papas (puré, fritas o cocidas)','carb','kg',250,1.5,1200),I('Lentejas, porotos o garbanzos','carb','kg',90,0.5,2200,'crudos'),
+    I('Lechuga','verd','un',0.08,2,900,'1 lechuga ≈ 12 platos'),I('Tomate','verd','kg',80,3,1500),I('Repollo','verd','un',0.07,1,1200,'1 repollo ≈ 15 platos'),I('Zanahoria','verd','kg',50,3,900),I('Cebolla','verd','kg',40,5,900),I('Pimentón','verd','kg',25,3,2500),I('Ajo','verd','kg',5,5,4000),I('Cilantro o perejil','verd','atado',0.05,5,600),I('Limón','verd','kg',30,5,2000),I('Zapallo','verd','kg',50,1,1200),I('Choclo o arvejas congeladas','verd','kg',40,2,3000),
+    I('Aceite','esp','L',15,5,2500),I('Sal','esp','kg',3,5,600),I('Aliños secos (comino, orégano, pimienta, ají color)','esp','kg',1.5,5,9000),I('Caldo en cubo o sobre','esp','un',0.25,5,150),I('Mayonesa','esp','kg',15,3,4000),I('Vinagre','esp','L',5,5,1200),I('Salsa de tomate / pomarola','esp','kg',40,2,3000),
+    I('Jugo en polvo','beb','sobre',0.25,5,250,'1 sobre ≈ 4 vasos'),I('Fruta de postre','beb','un',1,2,250),
+    I('Envase con tapa','otros','un',1,5,150),I('Cubiertos desechables','otros','un',1,5,60),I('Servilletas','otros','un',2,5,5),I('Bolsas','otros','un',1,5,30),F('Gas (balón 15 kg)','otros','un',1,22000),F('Lavalozas y esponjas','otros','un',1,2500)]}
+function lstSt(){if(!S.lista)S.lista={items:listaBase(),vista:'mes',open:'prot'};return S.lista}
+function lstCtx(){const A=activos(),ym=mesKey(),dias=diasMes(A[0]||{dias:[1,2,3,4,5]},ym),N=A.length||4,L=lstSt(),sem=L.vista==='sem';return {N,dias,ym,sem,usoDias:sem?5:dias}}
+function lstCant(it,x){if(it.fijo)return x.sem?it.fijo/((x.dias||20)/5):it.fijo;return (+it.por||0)*x.N*x.usoDias*((+it.veces||0)/5)}
+function lstFmt(it,b){const u=LUN[it.u]||LUN.un;if(u[2]>1){const v=b/u[2];return (v<1?nf(b,0)+' '+u[0]:nf(v,v<10?1:0)+' '+u[1])}const r=it.fijo?b:Math.ceil(b-1e-9);return nf(r,1)+' '+(r===1?u[0]:u[1])}
+function lstCosto(it,b){const u=LUN[it.u]||LUN.un;if(u[2]===1&&!it.fijo)b=Math.ceil(b-1e-9);return (+it.precio||0)*b/u[2]}
+function lstPor(it){const u=LUN[it.u]||LUN.un;if(it.fijo)return nf(it.fijo,1)+' '+u[1]+' al mes';return nf(it.por,2)+' '+u[0]+' por plato · '+(it.veces>=5?'todos los días':nf(it.veces,1)+' '+(+it.veces===1?'vez':'veces')+'/semana')}
+function rCompras(){const L=lstSt(),x=lstCtx();
+  const tot=L.items.reduce((a,it)=>a+lstCosto(it,lstCant(it,x)),0),falta=L.items.filter(it=>!it.ok).reduce((a,it)=>a+lstCosto(it,lstCant(it,x)),0),nOk=L.items.filter(it=>it.ok).length;
+  let h='<div class="ttl">Lista de compras</div><div class="seg" id="l-v" style="margin-bottom:10px"><button data-lv="mes" class="'+(!x.sem?'on':'')+'">Para el mes</button><button data-lv="sem" class="'+(x.sem?'on':'')+'">Para 1 semana</button></div>'+
+    '<div class="sema a" style="margin-bottom:10px"><div class="ith" style="color:#fff"><span><span style="font-size:13px;font-weight:800">'+(x.sem?'Compra de la semana':'Compra de '+mesNombre(x.ym))+'</span><br><b class="num" style="font-size:30px">'+fmt(tot)+'</b></span><span style="text-align:right;font-size:13px">'+x.N+' almuerzos × '+x.usoDias+' días<br>= '+(x.N*x.usoDias)+' almuerzos</span></div>'+
+    '<div class="kv"><div>Por almuerzo<b class="num">'+fmt(tot/((x.N*x.usoDias)||1))+'</b></div><div>Ya comprado<b>'+nOk+'/'+L.items.length+'</b></div><div>Falta<b class="num">'+fmt(falta)+'</b></div></div></div>'+
+    '<p class="sm" style="margin:-2px 4px 10px">Precios de referencia: toca cualquier producto para poner tu precio real, la porción o cuántas veces a la semana se usa.</p>';
+  LCATS.forEach(([k,n])=>{const I=L.items.filter(it=>it.cat===k);const ct=I.reduce((a,it)=>a+lstCosto(it,lstCant(it,x)),0),ok=I.filter(i=>i.ok).length;
+    h+='<details class="cat" data-lc="'+k+'"'+(L.open===k?' open':'')+'><summary><span style="margin-left:0;flex:1;font-weight:900;color:var(--ink)">'+n+'<br><small class="sm num" style="font-weight:600">'+I.length+' productos · '+fmt(ct)+(ok?' · ✓ '+ok:'')+'</small></span></summary><div class="body">'+
+      I.map(it=>{const b=lstCant(it,x);return '<div class="ir" style="cursor:default'+(it.ok?';opacity:.55':'')+'"><button class="chk" data-lok="'+it.id+'" aria-label="Marcar comprado" style="width:34px;height:34px;flex:none;border-radius:9px;border:2px solid '+(it.ok?'var(--ok)':'var(--line)')+';background:'+(it.ok?'var(--ok)':'#fff')+';color:#fff;font-weight:900">'+(it.ok?'✓':'')+'</button>'+
+        '<button data-le="'+it.id+'" style="flex:1;display:flex;gap:8px;align-items:center;background:none;border:0;text-align:left;padding:0;min-width:0"><span class="irn"><b'+(it.ok?' style="text-decoration:line-through"':'')+'>'+esc(it.n)+'</b><small>'+lstPor(it)+(it.nota?' · '+esc(it.nota):'')+'</small></span><span class="irv num" style="width:auto;flex:none"><b style="display:block;font-size:15px;color:var(--or3)">'+lstFmt(it,b)+'</b><small class="sm">'+fmt(lstCosto(it,b))+'</small></span></button></div>'}).join('')+
+      '<button class="btn sec w sm2" data-ladd="'+k+'">+ Agregar producto</button></div></details>'});
+  h+='<button class="btn ok w" id="l-wa" style="margin-top:4px">Copiar lista para WhatsApp</button><div class="row" style="margin-top:8px"><button class="btn ghost" id="l-clr">Desmarcar todo</button><button class="btn ghost" id="l-rst">Lista original</button></div>';
+  $('#v-compras').innerHTML=h;
+}
+function fLista(id,cat){const L=lstSt(),it=id?L.items.find(x=>x.id===id):{n:'',cat,u:'kg',por:100,veces:1,precio:0};const fijo=!!it.fijo;
+  const uo=[['kg','Kilos (porción en gramos)'],['L','Litros (porción en ml)'],['un','Unidades'],['sobre','Sobres'],['atado','Atados']].map(([v,t])=>'<option value="'+v+'"'+(it.u===v?' selected':'')+'>'+t+'</option>').join('');
+  sheet(id?it.n:'Nuevo producto','<label for="lf-n" style="margin-top:0">Producto</label><input id="lf-n" value="'+esc(it.n)+'">'+
+    '<div class="g2"><div><label for="lf-c">Categoría</label><select id="lf-c">'+LCATS.map(([k,n])=>'<option value="'+k+'"'+(it.cat===k?' selected':'')+'>'+n.replace(/^\S+ /,'')+'</option>').join('')+'</select></div><div><label for="lf-u">Se compra en</label><select id="lf-u">'+uo+'</select></div></div>'+
+    '<label style="display:flex;gap:10px;align-items:center;margin-top:12px"><input id="lf-f" type="checkbox" style="width:24px;min-height:24px"'+(fijo?' checked':'')+'> Cantidad fija al mes (no depende de los platos)</label>'+
+    '<div id="lf-pp"'+(fijo?' hidden':'')+' class="g2"><div><label for="lf-p" id="lf-pl">Por plato</label><input id="lf-p" type="number" inputmode="decimal" step="any" min="0" value="'+esc(it.por||'')+'"></div><div><label for="lf-v">Veces por semana</label><input id="lf-v" type="number" inputmode="decimal" step="0.5" min="0" max="5" value="'+esc(it.veces||'')+'"></div></div>'+
+    '<div id="lf-fp"'+(fijo?'':' hidden')+'><label for="lf-m">Cantidad al mes</label><input id="lf-m" type="number" inputmode="decimal" step="any" min="0" value="'+esc(it.fijo||1)+'"></div>'+
+    '<label for="lf-pr" id="lf-prl">Precio ($)</label><input id="lf-pr" type="number" inputmode="numeric" step="10" min="0" value="'+esc(it.precio||'')+'"><p class="sm" id="lf-pv"></p>',
+    (id?[{label:'Eliminar',cls:'ghost',fn:()=>{ask('Eliminar producto','¿Quitar <b>'+esc(it.n)+'</b> de la lista?','Sí, quitar',()=>{L.items=L.items.filter(x=>x!==it);save();rCompras()});return false}}]:[]).concat([{label:'Guardar',fn:()=>{
+      const n=val('lf-n').trim();if(!n){toast('Escribe el producto');return false}const f=$('#lf-f').checked;
+      const o={n,cat:val('lf-c'),u:val('lf-u'),precio:+val('lf-pr')||0};if(f){o.fijo=+val('lf-m')||1;o.por=0;o.veces=0}else{o.fijo=0;o.por=+val('lf-p')||0;o.veces=Math.min(5,+val('lf-v')||0)}
+      if(id)Object.assign(it,o);else L.items.push(Object.assign({id:uid(),ok:false,nota:''},o));L.open=o.cat;save();rCompras()}}]));
+  const pv=()=>{const u=LUN[val('lf-u')]||LUN.un,f=$('#lf-f').checked;$('#lf-pp').hidden=f;$('#lf-fp').hidden=!f;$('#lf-pl').textContent='Por plato ('+u[0]+')';$('#lf-prl').textContent='Precio por '+(u[2]>1?u[1]:u[0])+' ($)';
+    const t={u:val('lf-u'),fijo:f?+val('lf-m'):0,por:+val('lf-p'),veces:+val('lf-v'),precio:+val('lf-pr')},x=lstCtx(),b=lstCant(t,x);$('#lf-pv').textContent=(x.sem?'Semana':'Mes')+': '+lstFmt(t,b)+' = '+fmt(lstCosto(t,b))};
+  $('#shb').oninput=pv;$('#shb').onchange=pv;pv();
+}
+$('#v-compras').addEventListener('toggle',e=>{const d=e.target;if(!(d.dataset&&d.dataset.lc))return;const L=lstSt();if(d.open){L.open=d.dataset.lc;document.querySelectorAll('#v-compras details[open]').forEach(x=>{if(x!==d)x.open=false});save()}else if(L.open===d.dataset.lc){L.open='';save()}},true);
+$('#v-compras').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=lstSt();
+  if(b.dataset.lv){L.vista=b.dataset.lv;save();rCompras();return}
+  if(b.dataset.lok){const it=L.items.find(x=>x.id===b.dataset.lok);it.ok=!it.ok;save();const y=scrollY;rCompras();scrollTo(0,y);return}
+  if(b.dataset.le){fLista(b.dataset.le);return}
+  if(b.dataset.ladd){fLista(null,b.dataset.ladd);return}
+  if(b.id==='l-clr'){L.items.forEach(it=>it.ok=false);save();rCompras();return}
+  if(b.id==='l-rst'){ask('Lista original','Se vuelve a la lista de productos original con precios de referencia. Pierdes tus cambios en la lista.','Sí, restaurar',()=>{L.items=listaBase();save();rCompras()});return}
+  if(b.id==='l-wa'){const x=lstCtx();let t='🛒 *Compras '+(x.sem?'de la semana':'de '+mesNombre(x.ym))+'* ('+x.N+' almuerzos × '+x.usoDias+' días)\n';
+    LCATS.forEach(([k,n])=>{const I=L.items.filter(it=>it.cat===k&&!it.ok);if(!I.length)return;t+='\n*'+n+'*\n'+I.map(it=>'• '+it.n+': '+lstFmt(it,lstCant(it,x))).join('\n')+'\n'});
+    t+='\n💵 Total estimado: '+fmt(L.items.filter(it=>!it.ok).reduce((a,it)=>a+lstCosto(it,lstCant(it,x)),0));copiar(t)}
+});
+
 /* ---------- RESUMEN ---------- */
 function inPer(f){const t=hoy();if(ui.per==='hoy')return f===t;if(ui.per==='mes')return f.slice(0,7)===t.slice(0,7);const d=new Date();d.setDate(d.getDate()-6);return f>=ymd(d)&&f<=t}
 function rRes(){
@@ -644,11 +705,11 @@ function go(v){ui.v=v;try{history.replaceState(null,'','#'+v)}catch(e){}render()
 $('#demo-x').onclick=()=>{S.demoOk=true;save();$('#demo').hidden=true};
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)};
 function render(){
-  const ib=document.querySelector('#nav button[data-v="inv"]');if(ib)ib.style.display=S.ocultarInv?'none':'';$('#nav').style.gridTemplateColumns='repeat('+(S.ocultarInv?4:5)+',minmax(0,1fr))';if(S.ocultarInv&&ui.v==='inv')ui.v='menu';
+  const ib=document.querySelector('#nav button[data-v="inv"]');if(ib)ib.style.display=S.ocultarInv?'none':'';$('#nav').style.gridTemplateColumns='repeat('+(S.ocultarInv?5:6)+',minmax(0,1fr))';if(S.ocultarInv&&ui.v==='inv')ui.v='menu';
   $('#fecha').textContent=fLarga(hoy());$('#demo').hidden=!S.ejemplo||!!S.demoOk;
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===ui.v));
-  ['inv','lote','menu','cli','res'].forEach(v=>$('#v-'+v).hidden=v!==ui.v);
-  ({inv:rInv,lote:rLote,menu:rMenu,cli:rCli,res:rRes})[ui.v]();
+  ['inv','compras','lote','menu','cli','res'].forEach(v=>$('#v-'+v).hidden=v!==ui.v);
+  ({inv:rInv,compras:rCompras,lote:rLote,menu:rMenu,cli:rCli,res:rRes})[ui.v]();
 }
 if(!S||!S.insumos){seed();save()}
 if(!S.draft)S.draft=newDraft();
