@@ -218,7 +218,7 @@ const pagoDe=(m,ym)=>S.pagosMes.find(x=>x.mid===m.id&&x.mes===ym);
 const pagadoMes=(m,ym)=>pagoDe(m,ym)?(m.mensual||0):0;
 const activos=()=>S.mensuales.filter(m=>m.activo);
 const comenHoy=()=>activos().filter(m=>m.dias.includes(new Date().getDay()));
-function migrar(){if(!S.mensuales)S.mensuales=['Neiryta','Carlos','Mariangela'].map(n=>({id:uid(),nombre:n,tel:'',dir:'',dias:[1,2,3,4,5],activo:true}));S.mensuales.forEach(m=>{if(m.mensual==null)m.mensual=(m.precioDia||6000)*diasMes(m,mesKey())});if(!S.pagosMes)S.pagosMes=[];if(!S.invV1){S.ocultarInv=true;S.invV1=true}if(!S.limpio1){const dem=['Sra. Carmen','Don Luis (taller)','Paola','Jorge (vecino)'],ids=S.clientes.filter(c=>dem.includes(c.nombre)).map(c=>c.id);S.clientes=S.clientes.filter(c=>!ids.includes(c.id));S.pedidos=S.pedidos.filter(p=>!ids.includes(p.clienteId));S.abonos=S.abonos.filter(a=>!ids.includes(a.clienteId));S.limpio1=true}}
+function migrar(){if(!S.mensuales)S.mensuales=['Neiryta','Carlos','Mariangela'].map(n=>({id:uid(),nombre:n,tel:'',dir:'',dias:[1,2,3,4,5],activo:true}));S.mensuales.forEach(m=>{if(m.mensual==null)m.mensual=(m.precioDia||6000)*diasMes(m,mesKey())});if(!S.pagosMes)S.pagosMes=[];if(!S.hijaV1){S.mensuales.push({id:uid(),nombre:'Hija',tel:'',dir:'',mensual:0,sinCobro:true,dias:[1,2,3,4,5],activo:true});S.hijaV1=true}if(!S.invV1){S.ocultarInv=true;S.invV1=true}if(!S.limpio1){const dem=['Sra. Carmen','Don Luis (taller)','Paola','Jorge (vecino)'],ids=S.clientes.filter(c=>dem.includes(c.nombre)).map(c=>c.id);S.clientes=S.clientes.filter(c=>!ids.includes(c.id));S.pedidos=S.pedidos.filter(p=>!ids.includes(p.clienteId));S.abonos=S.abonos.filter(a=>!ids.includes(a.clienteId));S.limpio1=true}}
 function vendidos(loteId){return S.pedidos.filter(p=>p.loteId===loteId).reduce((a,p)=>a+(+p.cant||0),0)}
 function saldo(cid){const deuda=S.pedidos.filter(p=>p.clienteId===cid&&p.pago==='Por pagar').reduce((a,p)=>a+p.cant*p.precio,0);const ab=S.abonos.filter(a=>a.clienteId===cid&&!a.liq).reduce((a,b)=>a+b.monto,0);return deuda-ab}
 function liquidar(cid){S.pedidos.forEach(p=>{if(p.clienteId===cid&&p.pago==='Por pagar')p.pago='Pagado'});S.abonos.forEach(a=>{if(a.clienteId===cid)a.liq=true})}
@@ -331,6 +331,7 @@ function rLote(){
   h+='<details class="more"><summary>Producciones registradas ('+S.lotes.length+')</summary><div class="card">'+(L.length?'<table><tr><th>Fecha</th><th>Plato</th><th class="n">Costo</th><th></th></tr>'+L.map(l=>'<tr><td>'+fCorta(l.fecha)+'</td><td>'+esc(l.nombre)+' ×'+l.n+'</td><td class="n num">'+fmt(l.costoTotal)+'</td><td class="n"><button class="chip" data-anul="'+l.id+'">Anular</button></td></tr>').join('')+'</table>':'<p class="sm">Todavía no hay.</p>')+'</div></details>';
   $('#v-lote').innerHTML=h;rCalc();
 }
+function filaFam(m){const c=calc(S.draft),co=c.costo>0?c.costo:(S.calc&&+S.calc.precio>0?calcRes().tot:0);return '<tr><td><b>'+esc(m.nombre)+'</b><br><small class="sm">no se cobra (familia)</small></td><td class="n num" style="vertical-align:middle;color:var(--mut)"><b>Te cuesta '+fmt(co)+'</b><br><small>sin ganancia</small></td></tr>'}
 function clientesValor(precio){const ym=mesKey();return activos().map(m=>{const d=diasMes(m,ym);return {n:m.nombre,det:fmt(m.mensual)+' ÷ '+d+' días',v:d?m.mensual/d:0,m}}).concat([{n:'Ocasional',det:'precio del menú',v:+precio||0}])}
 function rCalc(){
   const c=calc(S.draft),L=clientesValor(c.precio).filter(x=>x.v>0);
@@ -341,7 +342,7 @@ function rCalc(){
   const mh=comenHoy(),ym=mesKey(),vm=mh.map(m=>{const d=diasMes(m,ym);return d?m.mensual/d:0}),nOc=Math.max(0,c.n-mh.length),ingL=vm.slice(0,c.n).reduce((a,x)=>a+x,0)+nOc*c.precio,ganL=ingL-c.costo*c.n;
   const mi=$('#mini');if(mi){mi.className='mini '+cls;mi.innerHTML=c.costo>0?'<span style="flex:none">Costo<br><b class="num">'+fmt(c.costo)+'</b></span><span style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;flex:1">'+L.map(x=>'<span style="background:rgba(255,255,255,.22);border-radius:10px;padding:2px 7px;font-size:12.5px;white-space:nowrap">'+esc(x.n.split(' ')[0])+' '+pc(mg(x))+'</span>').join('')+'</span>':'<span>Agrega ingredientes para calcular</span>'}
   let h='<div class="card" style="padding-top:10px"><div class="ith"><b>Ganancia por cliente</b><span class="num sm">plato '+fmt(c.costo)+'</span></div>'+
-    (c.costo>0?'<table>'+L.map(x=>{const g=x.v-c.costo,p=mg(x);return '<tr><td><b>'+esc(x.n)+'</b><br><small class="sm">'+x.det+' = '+fmt(x.v)+' el plato</small></td><td class="n num" style="vertical-align:middle"><b style="color:'+colOf(p)+'">'+fmt(g)+'</b><br><small>'+pc(p)+'</small></td></tr>'}).join('')+'</table>'+
+    (c.costo>0?'<table>'+activos().filter(m=>m.sinCobro).map(filaFam).join('')+L.map(x=>{const g=x.v-c.costo,p=mg(x);return '<tr><td><b>'+esc(x.n)+'</b><br><small class="sm">'+x.det+' = '+fmt(x.v)+' el plato</small></td><td class="n num" style="vertical-align:middle"><b style="color:'+colOf(p)+'">'+fmt(g)+'</b><br><small>'+pc(p)+'</small></td></tr>'}).join('')+'</table>'+
       '<div class="sum3" style="margin-top:10px;background:var(--or2);border-radius:14px;padding:10px 4px"><div><span>Costo lote ('+c.n+')</span><b class="num">'+fmt(c.costo*c.n)+'</b></div><div><span>Ingreso lote</span><b class="num">'+fmt(ingL)+'</b></div><div><span>Ganancia lote</span><b class="num" style="color:'+(ganL>=0?'var(--ok)':'var(--bad)')+'">'+fmt(ganL)+'</b></div></div>'+
       '<p class="sm" style="margin:6px 2px 0">Ingreso del lote: '+(mh.length?Math.min(mh.length,c.n)+' mensual'+(Math.min(mh.length,c.n)===1?'':'es')+' de hoy con su valor':'hoy no comen mensuales')+(nOc?' + '+nOc+' ocasional'+(nOc===1?'':'es')+' a '+fmt(c.precio):'')+'.</p>'
      :'<p class="sm">Agrega ingredientes para ver cuánto ganas con cada cliente.</p>')+
@@ -399,7 +400,7 @@ function calcResHTML(r,pv){if(!(r.ckg>0))return '<p class="sm" style="margin:10p
   return '<div class="sum3" style="margin-top:12px;background:var(--or2);border-radius:14px;padding:10px 4px"><div><span>Por kilo</span><b class="num">'+fmt(r.ckg)+'</b></div><div><span>Por porción</span><b class="num" style="color:var(--or3)">'+fmt(r.porc)+'</b></div><div><span>Porciones</span><b>'+r.n+'</b></div></div>'+
     '<p style="margin:10px 2px 6px;font-size:15px">Almuerzo completo te cuesta: <b class="num">'+fmt(r.tot)+'</b><br><small class="sm">proteína '+fmt(r.porc)+' + resto del plato '+fmt(r.tot-r.porc)+'</small></p>'+
     '<table><tr><th>Cliente</th><th class="n">Ganas por plato</th></tr>'+
-    activos().map(m=>{const d=diasMes(m,ym),v=d?m.mensual/d:0;return fila(esc(m.nombre),fmt(m.mensual)+' ÷ '+d+' días = '+fmt(v)+' el plato',v)}).join('')+
+    activos().map(m=>{if(m.sinCobro)return filaFam(m);const d=diasMes(m,ym),v=d?m.mensual/d:0;return fila(esc(m.nombre),fmt(m.mensual)+' ÷ '+d+' días = '+fmt(v)+' el plato',v)}).join('')+
     fila('Ocasional','precio del menú '+fmt(pv),pv)+'</table>';
 }
 function calcUpd(){const c=calcSt();c.prot=val('k-p');c.nombre=val('k-n');c.kg=val('k-kg');c.precio=val('k-$');c.g=val('k-g');c.otros=val('k-o');save();
@@ -434,7 +435,7 @@ function armarUpd(){const dr=S.draft,c=calc(dr),ym=mesKey(),st={};SLOTS.forEach(
   el.innerHTML='<div class="sum3" style="margin-top:14px;background:var(--or2);border-radius:14px;padding:10px 4px"><div><span>Costo del plato</span><b class="num" style="color:var(--or3)">'+fmt(c.costo)+'</b></div><div><span>Lote de '+c.n+'</span><b class="num">'+fmt(c.costo*c.n)+'</b></div><div><span>Alcanza para</span><b>'+(isFinite(alc)?alc:0)+'</b></div></div>'+
     (c.alino?'<p class="sm" style="margin:6px 2px 0">Incluye aliño fijo de '+fmt(c.alino)+' por plato.</p>':'')+
     '<table style="margin-top:8px"><tr><th>Cliente</th><th class="n">Ganas por plato</th></tr>'+
-    activos().map(m=>{const d=diasMes(m,ym),v=d?m.mensual/d:0;return fila(esc(m.nombre),fmt(m.mensual)+' ÷ '+d+' días = '+fmt(v)+' el plato',v)}).join('')+
+    activos().map(m=>{if(m.sinCobro)return filaFam(m);const d=diasMes(m,ym),v=d?m.mensual/d:0;return fila(esc(m.nombre),fmt(m.mensual)+' ÷ '+d+' días = '+fmt(v)+' el plato',v)}).join('')+
     fila('Ocasional','precio '+fmt(c.precio),c.precio)+'</table>';
 }
 
@@ -518,6 +519,7 @@ function rCli(){
   const ym=mesKey();
   let h='<div class="ith" style="margin:2px 2px 8px"><span class="ttl" style="margin:0">Clientes mensuales</span><span class="sm">'+mesNombre(ym)+'</span></div>'+planHTML();
   S.mensuales.forEach(m=>{const tot=montoMes(m,ym),pg=pagoDe(m,ym);
+    if(m.sinCobro){h+='<details class="cat" data-mid="'+m.id+'"><summary><span style="margin-left:0;flex:1;font-weight:900;color:'+(m.activo?'var(--ink)':'var(--mut)')+'">'+esc(m.nombre)+(m.activo?'':' (pausado)')+'<br><small class="sm" style="font-weight:600">No se cobra · '+diasTxt(m.dias)+'</small></span><span class="num" style="font-weight:900;color:var(--mut)">Familia</span></summary><div class="body"><p class="sm" style="margin-top:0">Su almuerzo cuenta en los gastos (inversión) pero no suma ingreso.</p><div class="row"><button class="btn ghost" data-me="'+m.id+'">Editar</button></div></div></details>';return}
     h+='<details class="cat" data-mid="'+m.id+'"><summary><span style="margin-left:0;flex:1;font-weight:900;color:'+(m.activo?'var(--ink)':'var(--mut)')+'">'+esc(m.nombre)+(m.activo?'':' (pausado)')+'<br><small class="sm" style="font-weight:600">'+fmt(m.mensual)+' al mes · '+diasTxt(m.dias)+'</small></span><span class="num" style="font-weight:900;color:'+(pg?'var(--ok)':'var(--bad)')+'">'+(pg?'✓ Pagado':'Por cobrar')+'</span></summary><div class="body">'+
       (m.tel?'<p class="sm">📞 '+esc(m.tel)+'</p>':'')+(m.dir?'<p class="sm">📍 '+esc(m.dir)+'</p>':'')+
       '<label for="mm-'+m.id+'" style="margin-top:0">Cobro mensual ($)</label><input id="mm-'+m.id+'" data-mm="'+m.id+'" type="number" inputmode="numeric" step="1000" min="0" value="'+(m.mensual||0)+'">'+
@@ -558,12 +560,13 @@ function fMensual(id){const m=id?S.mensuales.find(x=>x.id===id):{nombre:'',tel:'
     '<div class="g2"><div><label for="mpd">Cobro mensual ($)</label><input id="mpd" type="number" inputmode="numeric" min="0" step="1000" value="'+(m.mensual||0)+'"></div><div><label for="mt">Teléfono</label><input id="mt" type="tel" value="'+esc(m.tel)+'"></div></div>'+
     '<label for="md">Dirección (si es delivery)</label><input id="md" value="'+esc(m.dir)+'">'+
     '<label>Días que almuerza</label><div class="seg" id="mdias" style="flex-wrap:wrap">'+[1,2,3,4,5,6,0].map(d=>'<button type="button" data-d="'+d+'" class="'+(m.dias.includes(d)?'on':'')+'">'+DIAS[d]+'</button>').join('')+'</div>'+
+    '<label style="display:flex;gap:10px;align-items:center;margin-top:12px"><input id="msc" type="checkbox" style="width:24px;min-height:24px"'+(m.sinCobro?' checked':'')+'> No se cobra (familia)</label>'+
     '<label style="display:flex;gap:10px;align-items:center;margin-top:12px"><input id="ma" type="checkbox" style="width:24px;min-height:24px"'+(m.activo?' checked':'')+'> Activo (desmarca si está de vacaciones)</label>'+
     '<p class="sm" id="mprev"></p>',
     (id?[{label:'Eliminar',cls:'ghost',fn:()=>{ask('Eliminar cliente mensual','¿Eliminar a <b>'+esc(m.nombre)+'</b>? Sus pagos registrados también se borran.','Sí, eliminar',()=>{S.mensuales=S.mensuales.filter(x=>x!==m);S.pagosMes=S.pagosMes.filter(x=>x.mid!==m.id);save();render()});return false}}]:[]).concat([{label:'Guardar',fn:()=>{
       const n=val('mn').trim();if(!n){toast('Falta el nombre');return false}
       const dias=[...document.querySelectorAll('#mdias .on')].map(b=>+b.dataset.d);if(!dias.length){toast('Elige al menos un día');return false}
-      const o={nombre:n,mensual:Math.round(+val('mpd'))||0,tel:val('mt').trim(),dir:val('md').trim(),dias,activo:$('#ma').checked};
+      const sc=$('#msc').checked,o={nombre:n,sinCobro:sc,mensual:sc?0:Math.round(+val('mpd'))||0,tel:val('mt').trim(),dir:val('md').trim(),dias,activo:$('#ma').checked};
       if(id)Object.assign(m,o);else S.mensuales.push(Object.assign({id:uid()},o));save();render();toast('Cliente mensual guardado')}}]));
   const prev=()=>{const dias=[...document.querySelectorAll('#mdias .on')].map(b=>+b.dataset.d),pd=+val('mpd')||0,nd=diasMes({dias},mesKey());$('#mprev').textContent=''};
   $('#shb').onclick=e=>{const b=e.target.closest('#mdias button');if(!b)return;b.classList.toggle('on');prev()};$('#shb').oninput=prev;prev();
@@ -576,15 +579,17 @@ function planSt(){if(!S.plan)S.plan={costo:'',otros:0};return S.plan}
 function planCalc(){const ym=mesKey(),A=activos(),pl=planSt(),cs=costoSugerido(),costo=+pl.costo>0?+pl.costo:cs.v,otros=+pl.otros||0;
   const ing=A.reduce((a,m)=>a+(m.mensual||0),0),alm=A.reduce((a,m)=>a+diasMes(m,ym),0),insumos=costo*alm,inv=insumos+otros,gan=ing-inv;
   const cob=A.reduce((a,m)=>a+pagadoMes(m,ym),0),g=+(S.calc&&S.calc.g)||150;
-  return {ym,A,cs,costo,otros,ing,alm,insumos,inv,gan,pcCosto:inv?gan/inv*100:0,pcVenta:ing?gan/ing*100:0,cob,kgProt:alm*g/1000,g,sem:A.length?costo*A.length*5:0}}
+  const F=A.filter(m=>m.sinCobro),fam=F.reduce((a,m)=>a+diasMes(m,ym),0),famN=F.map(m=>m.nombre).join(', ');
+  return {fam,famN,ym,A,cs,costo,otros,ing,alm,insumos,inv,gan,pcCosto:inv?gan/inv*100:0,pcVenta:ing?gan/ing*100:0,cob,kgProt:alm*g/1000,g,sem:A.length?costo*A.length*5:0}}
 function planHTML(){const r=planCalc(),pl=planSt();if(!r.A.length)return '';
   const cls=r.pcCosto<70?'r':r.pcCosto<=100?'v':'a';
   return '<div class="card" id="plan">'+
-    '<div class="sema '+cls+'" style="margin-bottom:10px"><div class="ith" style="color:#fff"><span><span style="font-size:13px;font-weight:800">Los '+r.A.length+' mensuales pagan al mes</span><br><b class="num" style="font-size:30px">'+fmt(r.ing)+'</b></span><span style="text-align:right;font-size:13px">'+r.alm+' almuerzos<br>en '+mesNombre(r.ym)+'</span></div>'+
+    '<div class="sema '+cls+'" style="margin-bottom:10px"><div class="ith" style="color:#fff"><span><span style="font-size:13px;font-weight:800">'+(r.A.length-r.A.filter(m=>m.sinCobro).length)+' clientes pagan al mes</span><br><b class="num" style="font-size:30px">'+fmt(r.ing)+'</b></span><span style="text-align:right;font-size:13px">'+r.A.length+' almuerzos diarios<br>'+r.alm+' en '+mesNombre(r.ym)+'</span></div>'+
     '<div class="kv"><div>Inversión<b class="num">'+fmt(r.inv)+'</b></div><div>Ganancia<b class="num">'+fmt(r.gan)+'</b></div><div>% ganancia<b class="num">'+pc(r.pcCosto)+'</b></div></div></div>'+
     '<div class="g2"><div><label for="pl-c" style="margin-top:0">Costo por almuerzo ($)</label><input id="pl-c" type="number" inputmode="numeric" step="50" min="0" placeholder="'+r.cs.v+'" value="'+esc(pl.costo)+'"></div><div><label for="pl-o" style="margin-top:0">Otros gastos/mes ($)</label><input id="pl-o" type="number" inputmode="numeric" step="1000" min="0" placeholder="gas, transporte…" value="'+esc(pl.otros||'')+'"></div></div>'+
     '<p class="sm" style="margin:4px 2px 8px">'+(+pl.costo>0?'Costo escrito por ti.':'Usando '+fmt(r.cs.v)+' '+r.cs.src+'. Escribe otro si quieres.')+'</p>'+
     '<table><tr><td>Ingreso del mes</td><td class="n num"><b>'+fmt(r.ing)+'</b></td></tr>'+
+    (r.fam?'<tr><td colspan="2" class="sm">Incluye '+r.fam+' almuerzos sin cobro ('+r.famN+'), que cuestan '+fmt(r.fam*r.costo)+'</td></tr>':'')+
     '<tr><td>Insumos ('+r.alm+' × '+fmt(r.costo)+')</td><td class="n num">-'+fmt(r.insumos)+'</td></tr>'+
     (r.otros?'<tr><td>Otros gastos</td><td class="n num">-'+fmt(r.otros)+'</td></tr>':'')+
     '<tr><td><b>Ganancia del mes</b></td><td class="n num"><b style="color:'+(r.gan>=0?'var(--ok)':'var(--bad)')+'">'+fmt(r.gan)+'</b></td></tr>'+
