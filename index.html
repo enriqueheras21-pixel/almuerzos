@@ -218,7 +218,7 @@ const pagoDe=(m,ym)=>S.pagosMes.find(x=>x.mid===m.id&&x.mes===ym);
 const pagadoMes=(m,ym)=>pagoDe(m,ym)?(m.mensual||0):0;
 const activos=()=>S.mensuales.filter(m=>m.activo);
 const comenHoy=()=>activos().filter(m=>m.dias.includes(new Date().getDay()));
-function migrar(){if(!S.mensuales)S.mensuales=['Neiryta','Carlos','Mariangela'].map(n=>({id:uid(),nombre:n,tel:'',dir:'',dias:[1,2,3,4,5],activo:true}));S.mensuales.forEach(m=>{if(m.mensual==null)m.mensual=(m.precioDia||6000)*diasMes(m,mesKey())});if(!S.pagosMes)S.pagosMes=[];if(!S.limpio1){const dem=['Sra. Carmen','Don Luis (taller)','Paola','Jorge (vecino)'],ids=S.clientes.filter(c=>dem.includes(c.nombre)).map(c=>c.id);S.clientes=S.clientes.filter(c=>!ids.includes(c.id));S.pedidos=S.pedidos.filter(p=>!ids.includes(p.clienteId));S.abonos=S.abonos.filter(a=>!ids.includes(a.clienteId));S.limpio1=true}}
+function migrar(){if(!S.mensuales)S.mensuales=['Neiryta','Carlos','Mariangela'].map(n=>({id:uid(),nombre:n,tel:'',dir:'',dias:[1,2,3,4,5],activo:true}));S.mensuales.forEach(m=>{if(m.mensual==null)m.mensual=(m.precioDia||6000)*diasMes(m,mesKey())});if(!S.pagosMes)S.pagosMes=[];if(!S.invV1){S.ocultarInv=true;S.invV1=true}if(!S.limpio1){const dem=['Sra. Carmen','Don Luis (taller)','Paola','Jorge (vecino)'],ids=S.clientes.filter(c=>dem.includes(c.nombre)).map(c=>c.id);S.clientes=S.clientes.filter(c=>!ids.includes(c.id));S.pedidos=S.pedidos.filter(p=>!ids.includes(p.clienteId));S.abonos=S.abonos.filter(a=>!ids.includes(a.clienteId));S.limpio1=true}}
 function vendidos(loteId){return S.pedidos.filter(p=>p.loteId===loteId).reduce((a,p)=>a+(+p.cant||0),0)}
 function saldo(cid){const deuda=S.pedidos.filter(p=>p.clienteId===cid&&p.pago==='Por pagar').reduce((a,p)=>a+p.cant*p.precio,0);const ab=S.abonos.filter(a=>a.clienteId===cid&&!a.liq).reduce((a,b)=>a+b.monto,0);return deuda-ab}
 function liquidar(cid){S.pedidos.forEach(p=>{if(p.clienteId===cid&&p.pago==='Por pagar')p.pago='Pagado'});S.abonos.forEach(a=>{if(a.clienteId===cid)a.liq=true})}
@@ -622,10 +622,12 @@ function rRes(){
 $('#v-res').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){ui.per=b.dataset.p;rRes()}});
 
 /* ---------- respaldo ---------- */
-$('#bk').onclick=()=>{sheet('Respaldo y ajustes','<p class="sm">Los datos se guardan en este teléfono. Para no perderlos, copia el respaldo de vez en cuando y guárdalo (por ejemplo, mándatelo por WhatsApp).</p><button class="btn sec w" id="b-cp">Copiar respaldo</button>'+
+$('#bk').onclick=()=>{sheet('Respaldo y ajustes','<p class="sm">Los datos se guardan en este teléfono. Para no perderlos, copia el respaldo de vez en cuando y guárdalo (por ejemplo, mándatelo por WhatsApp).</p><button class="btn ok w" id="b-buy" style="margin-bottom:8px">🛒 Registrar compra</button><button class="btn ghost w" id="b-inv" style="margin-bottom:14px">'+(S.ocultarInv?'Mostrar':'Esconder')+' la pestaña Inventario</button><button class="btn sec w" id="b-cp">Copiar respaldo</button>'+
   '<label for="b-in">Restaurar: pega aquí un respaldo</label><textarea id="b-in"></textarea><button class="btn ghost w" id="b-rs" style="margin-top:8px">Restaurar respaldo</button>'+
   '<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><button class="btn ghost w" id="b-ej" style="margin-bottom:8px">Volver a los datos de ejemplo</button><button class="btn bad w" id="b-bl">Empezar en blanco</button>');
   $('#shb').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.id==='b-buy'){fCompra(null);return}
+    if(b.id==='b-inv'){S.ocultarInv=!S.ocultarInv;save();closeSh();if(!S.ocultarInv)ui.v='inv';render();toast(S.ocultarInv?'Inventario escondido':'Inventario visible de nuevo');return}
     if(b.id==='b-cp')copiar(JSON.stringify(S));
     if(b.id==='b-rs'){try{const d=JSON.parse(val('b-in'));if(!d.insumos)throw 0;S=d;save();closeSh();render();toast('Respaldo restaurado')}catch(err){toast('Ese texto no es un respaldo válido')}}
     if(b.id==='b-ej')ask('Datos de ejemplo','Se borra todo lo actual y se cargan los datos de prueba.','Sí, cargar ejemplo',()=>{const ms=S.mensuales;seed();S.mensuales=ms;migrar();save();render()});
@@ -637,6 +639,7 @@ function go(v){ui.v=v;try{history.replaceState(null,'','#'+v)}catch(e){}render()
 $('#demo-x').onclick=()=>{S.demoOk=true;save();$('#demo').hidden=true};
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)};
 function render(){
+  const ib=document.querySelector('#nav button[data-v="inv"]');if(ib)ib.style.display=S.ocultarInv?'none':'';$('#nav').style.gridTemplateColumns='repeat('+(S.ocultarInv?4:5)+',minmax(0,1fr))';if(S.ocultarInv&&ui.v==='inv')ui.v='menu';
   $('#fecha').textContent=fLarga(hoy());$('#demo').hidden=!S.ejemplo||!!S.demoOk;
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===ui.v));
   ['inv','lote','menu','cli','res'].forEach(v=>$('#v-'+v).hidden=v!==ui.v);
